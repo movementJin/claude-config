@@ -3,3 +3,4 @@
 # Browse available plugins: `claude plugin marketplace` or `/plugin` inside Claude Code.
 
 frontend-design@claude-plugins-official
+session-report@claude-plugins-official
