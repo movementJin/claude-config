@@ -45,6 +45,27 @@ log() { printf '[claude-config] %s\n' "$*"; }
 
 log "source: ${SRC_DIR}"
 log "target: ${TARGET}"
+
+# -----------------------------------------------------------------------------
+# Preferred path: delegate to ccsync.py
+# -----------------------------------------------------------------------------
+# ccsync.py does everything below, plus: it never overwrites local edits that
+# were not pushed yet, records a state file used for auto-sync, removes skills
+# that were deleted from the repo, and installs the SessionStart/Stop hooks
+# that keep this machine and the repo in sync automatically.
+# The plain-bash code further down is only a fallback for machines without
+# python3 (no auto-sync there, just a one-way copy).
+if command -v python3 >/dev/null 2>&1 && [ -f "${SRC_DIR}/ccsync.py" ]; then
+  if [ "${INSTALL_PLUGINS}" -eq 1 ]; then
+    python3 "${SRC_DIR}/ccsync.py" install || log "WARN: ccsync.py install failed"
+  else
+    python3 "${SRC_DIR}/ccsync.py" install --no-plugins || log "WARN: ccsync.py install failed"
+  fi
+  log "done"
+  exit 0
+fi
+log "python3 not found: falling back to one-way copy (no auto-sync hooks)"
+
 mkdir -p "${TARGET}/skills" || { log "cannot create ${TARGET}/skills; aborting"; exit 0; }
 
 # -----------------------------------------------------------------------------
