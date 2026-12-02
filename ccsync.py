@@ -58,7 +58,6 @@ Only the Python standard library is used, so it runs anywhere python3 exists.
 from __future__ import annotations
 
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -71,6 +70,15 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+# Platform-specific file locking: fcntl exists only on POSIX, msvcrt only on
+# Windows. Exactly one of them is imported so the tool runs on both.
+try:
+    import fcntl  # POSIX (Linux, macOS)
+    msvcrt = None
+except ImportError:  # Windows
+    fcntl = None
+    import msvcrt
 
 # -----------------------------------------------------------------------------
 # Locations
@@ -336,16 +344,30 @@ class Lock:
         TARGET.mkdir(parents=True, exist_ok=True)
         self.fh = open(LOCK_FILE, "a")
         try:
-            fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if fcntl is not None:
+                # POSIX: advisory exclusive lock, fail immediately if held.
+                fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            else:
+                # Windows: lock 1 byte at offset 0; LK_NBLCK fails immediately
+                # (raises OSError) when another process already holds it.
+                self.fh.seek(0)
+                msvcrt.locking(self.fh.fileno(), msvcrt.LK_NBLCK, 1)
             return True
-        except BlockingIOError:
+        except (BlockingIOError, OSError):
             self.fh.close()
             self.fh = None
             return False
 
     def release(self) -> None:
         if self.fh:
-            fcntl.flock(self.fh, fcntl.LOCK_UN)
+            try:
+                if fcntl is not None:
+                    fcntl.flock(self.fh, fcntl.LOCK_UN)
+                else:
+                    self.fh.seek(0)
+                    msvcrt.locking(self.fh.fileno(), msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass  # Closing the handle releases the lock anyway.
             self.fh.close()
             self.fh = None
 
@@ -447,7 +469,11 @@ def marketplace_source(name: str) -> str | None:
 def run_claude(args: list[str], timeout: int) -> tuple[bool, str]:
     """Run the `claude` CLI; returns (success, short error text)."""
     try:
-        r = subprocess.run(["claude", *args], capture_output=True, text=True, timeout=timeout)
+        # Resolve the full path first: on Windows the CLI is "claude.cmd",
+        # which subprocess cannot locate from the bare name "claude".
+        exe = shutil.which("claude") or "claude"
+        r = subprocess.run([exe, *args], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
         return False, f"timeout after {timeout}s"
     except OSError as exc:
