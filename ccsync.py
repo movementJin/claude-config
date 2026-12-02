@@ -285,6 +285,18 @@ def tree_size(root: Path) -> int:
     return sum(p.lstat().st_size for p in iter_files(root))
 
 
+def is_link(path: Path) -> bool:
+    """True for symlinks and, on Windows, directory junctions.
+
+    pathlib's is_symlink() is False for junctions, yet shutil.rmtree treats
+    them as links and raises "Cannot call rmtree on a symbolic link".
+    """
+    if path.is_symlink():
+        return True
+    isjunction = getattr(os.path, "isjunction", None)  # Python 3.12+
+    return bool(isjunction and isjunction(path))
+
+
 def copy_tree(src: Path, dst: Path) -> None:
     """Replace `dst` with a copy of `src` (minus excluded files), atomically.
 
@@ -295,8 +307,16 @@ def copy_tree(src: Path, dst: Path) -> None:
     shutil.rmtree(tmp, ignore_errors=True)
     shutil.copytree(src, tmp, symlinks=True,
                     ignore=lambda _d, names: [n for n in names if is_excluded(n)])
-    if dst.exists() or dst.is_symlink():
-        if dst.is_dir() and not dst.is_symlink():
+    if dst.exists() or is_link(dst):
+        if is_link(dst):
+            # Remove ONLY the link itself, never the folder it points to.
+            # On Windows a directory symlink/junction must go through rmdir;
+            # shutil.rmtree refuses links and unlink() fails on directories.
+            try:
+                dst.unlink()
+            except (PermissionError, IsADirectoryError):
+                os.rmdir(dst)
+        elif dst.is_dir():
             shutil.rmtree(dst)
         else:
             dst.unlink()
