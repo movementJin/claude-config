@@ -1,0 +1,6 @@
+# Skill names and plugin ids that ccsync.py never pushes to this repo and
+# never installs from it. Use it for things a platform puts into ~/.claude by
+# itself, so they are not mistaken for personal skills.
+
+# Built-in skill of Claude Code cloud sessions (added to every cloud container).
+session-start-hook

@@ -151,6 +151,11 @@ FALLBACK_GIT_EMAIL = "claude-config-sync@localhost"
 # Marker that identifies hook entries written by this tool in settings.json.
 HOOK_MARKER = "ccsync.py"
 
+# Repo file listing skill names / plugin ids that are never pushed nor
+# installed: things a platform drops into ~/.claude by itself (for example
+# the cloud environment's built-in "session-start-hook" skill).
+SYNCIGNORE = REPO / ".syncignore"
+
 # Valid skill / plugin / marketplace identifiers (also blocks path tricks).
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 PLUGIN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -362,7 +367,17 @@ def load_state() -> dict:
     # name -> hash of items already reported as "not pushed" (secret/size).
     # The same content is then neither re-reported nor re-checked every turn.
     state.setdefault("skipped", {})
+    # Skills that already existed on this machine before the first install
+    # and that the repo does not have. They are not ours to publish: they may
+    # be platform-provided (cloud containers) or unrelated local skills.
+    # `add-skill NAME` publishes one explicitly.
+    state.setdefault("foreign", [])
     return state
+
+
+def ignored_names() -> set[str]:
+    """Skill names and plugin ids listed in .syncignore."""
+    return set(read_list(SYNCIGNORE))
 
 
 def save_state(state: dict) -> None:
@@ -531,11 +546,14 @@ def detect(state: dict) -> dict:
     """Find what changed on this machine since the last install/sync (local only)."""
     known = state.get("skills") or {}
     skipped = state.get("skipped") or {}
+    excluded = ignored_names() | set(state.get("foreign") or [])
     repo_names = set(skill_dirs(REPO / "skills"))
     local = skill_dirs(TARGET / "skills")
     changes = {"new_skills": [], "modified_skills": [], "deleted_skills": [],
                "claude_md": False, "new_plugins": [], "hashes": {}}
     for name, path in local.items():
+        if name in excluded:
+            continue  # .syncignore'd or pre-existing foreign skill: never auto-pushed.
         digest = tree_hash(path)
         changes["hashes"][name] = digest
         if skipped.get(name) == digest:
@@ -556,7 +574,7 @@ def detect(state: dict) -> dict:
 
     listed = set(read_list(REPO / "plugins.txt"))
     seen = set(state.get("plugins_known") or [])
-    changes["new_plugins"] = sorted(local_plugins() - listed - seen)
+    changes["new_plugins"] = sorted(local_plugins() - listed - seen - excluded)
     return changes
 
 
@@ -705,8 +723,9 @@ def install_plugins(deadline: float) -> list[str]:
         log(f"marketplace add {src}: {'ok' if ok else err}")
 
     have = local_plugins()
+    ignored = ignored_names()
     for pid in read_list(REPO / "plugins.txt"):
-        if pid in have or not PLUGIN_ID_RE.match(pid):
+        if pid in have or pid in ignored or not PLUGIN_ID_RE.match(pid):
             continue
         if time.time() > deadline:
             messages.append(f"시간이 부족해 플러그인 {pid} 설치를 다음 세션으로 미뤘습니다")
@@ -783,9 +802,23 @@ def install_hooks() -> None:
 def do_install(no_plugins: bool, deadline: float) -> list[str]:
     """Repo -> machine. Returns user-facing messages worth showing."""
     messages = []
+    first_install = not STATE_FILE.exists()
     state = load_state()
     old = state.get("skills") or {}
-    repo_sk = skill_dirs(REPO / "skills")
+    ignored = ignored_names()
+    repo_sk = {n: p for n, p in skill_dirs(REPO / "skills").items() if n not in ignored}
+
+    if first_install:
+        # Remember what was already here and is not ours, so it is never
+        # published automatically (see the "foreign" state key).
+        pre_existing = [n for n in skill_dirs(TARGET / "skills")
+                        if n not in repo_sk and n not in ignored]
+        if pre_existing:
+            state["foreign"] = sorted(set(state["foreign"]) | set(pre_existing))
+            messages.append(
+                f"이 머신에 원래 있던 스킬 {len(pre_existing)}개({', '.join(pre_existing[:5])}"
+                f"{' 등' if len(pre_existing) > 5 else ''})는 자동 push에서 제외했습니다. "
+                f"올리려면: python3 {REPO / 'ccsync.py'} add-skill <이름>")
     (TARGET / "skills").mkdir(parents=True, exist_ok=True)
 
     new_state: dict[str, str] = {}
@@ -812,8 +845,8 @@ def do_install(no_plugins: bool, deadline: float) -> list[str]:
     # Skills this machine got from the repo earlier but the repo no longer has:
     # remove them locally, unless they were edited here.
     for name, digest in old.items():
-        if name in repo_sk:
-            continue
+        if name in repo_sk or name in ignored:
+            continue  # Still managed, or not ours (never delete platform skills).
         dst = TARGET / "skills" / name
         if dst.is_dir() and tree_hash(dst) == digest:
             shutil.rmtree(dst)
@@ -909,6 +942,29 @@ def cmd_status(_args) -> int:
     if state.get("push_fail"):
         print(f"마지막 push 실패: {state['push_fail'].get('error')}")
     print(f"log: {LOG_FILE}")
+    return 0
+
+
+def cmd_add_skill(args) -> int:
+    """Explicitly publish a skill that auto-sync leaves alone (foreign/skipped)."""
+    name = args.name
+    if not NAME_RE.match(name) or not (TARGET / "skills" / name).is_dir():
+        print(f"~/.claude/skills에 '{name}' 스킬이 없습니다", file=sys.stderr)
+        return 1
+    if name in ignored_names():
+        print(f"'{name}'은 .syncignore에 있어 올릴 수 없습니다. 먼저 .syncignore에서 지우세요.",
+              file=sys.stderr)
+        return 1
+    state = load_state()
+    state["foreign"] = [n for n in state["foreign"] if n != name]
+    state["skipped"].pop(name, None)
+    state["skills"].pop(name, None)  # Forget any old hash so it is seen as new.
+    if (REPO / "skills" / name).exists():
+        state["skills"][name] = ""   # Repo has it already: force "modified".
+    messages = run_sync(state)
+    save_state(state)
+    for msg in messages or ["변경 사항이 없습니다"]:
+        print(f"[claude-config] {msg}")
     return 0
 
 
@@ -1008,6 +1064,9 @@ def main() -> int:
     p.set_defaults(func=cmd_install)
     sub.add_parser("sync", help="this machine -> repo (pull, commit, push)").set_defaults(func=cmd_sync)
     sub.add_parser("status", help="show pending local changes").set_defaults(func=cmd_status)
+    p = sub.add_parser("add-skill", help="publish a skill that auto-sync leaves alone")
+    p.add_argument("name")
+    p.set_defaults(func=cmd_add_skill)
     p = sub.add_parser("remove-skill", help="delete a skill everywhere")
     p.add_argument("name")
     p.set_defaults(func=cmd_remove_skill)

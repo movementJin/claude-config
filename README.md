@@ -37,6 +37,9 @@
   완전히 지우려면 `python3 ccsync.py remove-skill <이름>`을 쓰세요. 플러그인은 `remove-plugin <ID>`입니다.
 - API 키, 토큰, 개인 키처럼 보이는 내용이 들어 있거나 5MB가 넘는 스킬은 push하지 않고 한 번만 알려 줍니다.
 - push되지 않은 로컬 수정은 설치할 때 덮어쓰지 않습니다.
+- 처음 설치할 때 그 머신에 원래 있던 스킬은 자동 push 대상에서 뺍니다. 클라우드 기본 스킬 같은 것이 섞여 올라가지 않게 하기 위해서입니다.
+  올리고 싶으면 `python3 ccsync.py add-skill <이름>`을 쓰세요.
+- `.syncignore`에 적은 스킬 이름이나 플러그인 ID는 push하지도, 설치하지도 않습니다. 예: 클라우드 기본 스킬 `session-start-hook`.
 - 같은 스킬을 두 곳에서 동시에 고치면 **나중에 push한 쪽**이 남습니다. 이전 내용은 git 기록에 있습니다.
 - 동기화 오류가 나도 세션은 그대로 진행됩니다. 기록은 `~/.claude/.claude-config-sync.log`에 남습니다.
 
@@ -66,6 +69,7 @@ bash claude-config/install.sh
 ```bash
 python3 ccsync.py status                # what would be pushed
 python3 ccsync.py sync                  # push now
+python3 ccsync.py add-skill <name>      # publish a skill auto-sync leaves alone
 python3 ccsync.py remove-skill <name>   # delete a skill everywhere
 python3 ccsync.py remove-plugin <id>    # drop a plugin from plugins.txt
 CLAUDE_CONFIG_NO_HOOKS=1 python3 ccsync.py install   # uninstall the hooks
