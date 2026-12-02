@@ -1,0 +1,6 @@
+knowledge-work-plugins anthropics/knowledge-work-plugins
+claude-for-financial-services anthropics/financial-services
+claude-for-legal anthropics/claude-for-legal
+cognee topoteretes/cognee-integrations
+meshy-3d-agent meshy-dev/meshy-3d-agent
+twelvelabs-plugins twelvelabs-io/twelve-labs-claude-code-plugin
