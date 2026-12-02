@@ -1,0 +1,5 @@
+# Plugins installed by install.sh
+# Format: one "plugin@marketplace" per line. Lines starting with '#' are ignored.
+# Browse available plugins: `claude plugin marketplace` or `/plugin` inside Claude Code.
+
+frontend-design@claude-plugins-official
