@@ -163,6 +163,19 @@ HOOK_MARKER = "ccsync.py"
 # marker for the settings.json entry, exactly like HOOK_MARKER above.
 ROUTER_HOOK = Path("hooks") / "skill-router.py"
 ROUTER_MARKER = ROUTER_HOOK.name
+# Repo-relative paths of the guard hooks that check the global CLAUDE.md rules
+# mechanically (see the docstrings of the two scripts):
+#   answer-guard.py  - Stop hook: final answer in Korean, "used skills" footer,
+#                      "💡" skill notice when the Skill tool was used.
+#   comment-guard.py - PostToolUse (Edit|Write|MultiEdit): Korean text in the
+#                      comments of code just written.
+# As with the router, each file name doubles as the settings.json marker.
+ANSWER_GUARD_HOOK = Path("hooks") / "answer-guard.py"
+COMMENT_GUARD_HOOK = Path("hooks") / "comment-guard.py"
+# Tools whose results comment-guard inspects (PostToolUse matcher).
+COMMENT_GUARD_MATCHER = "Edit|Write|MultiEdit"
+# Every marker that identifies a hook group written by this tool.
+OUR_MARKERS = (HOOK_MARKER, ROUTER_MARKER, ANSWER_GUARD_HOOK.name, COMMENT_GUARD_HOOK.name)
 
 # Repo file listing skill names / plugin ids that are never pushed nor
 # installed: things a platform drops into ~/.claude by itself (for example
@@ -798,10 +811,14 @@ def install_hooks() -> None:
       * SessionStart / Stop  -> ccsync.py hook-start / hook-stop (two-way sync)
       * UserPromptSubmit     -> hooks/skill-router.py (keyword -> skill hint),
                                 only when that file exists in the repo
+      * Stop                 -> hooks/answer-guard.py (checks the final answer
+                                against CLAUDE.md), only when the file exists
+      * PostToolUse          -> hooks/comment-guard.py for Edit|Write|MultiEdit
+                                (Korean code comments), only when it exists
 
     Existing settings and other hooks are preserved; only entries whose command
-    contains HOOK_MARKER or ROUTER_MARKER are replaced. Set
-    CLAUDE_CONFIG_NO_HOOKS=1 to remove them instead.
+    contains one of OUR_MARKERS are replaced. Set CLAUDE_CONFIG_NO_HOOKS=1 to
+    remove them instead.
     """
     path = TARGET / "settings.json"
     if path.exists():
@@ -826,24 +843,30 @@ def install_hooks() -> None:
         # installs never duplicate entries and stale paths get refreshed.
         return [e for e in entries
                 if not any(marker in str(h.get("command", ""))
-                           for marker in (HOOK_MARKER, ROUTER_MARKER)
+                           for marker in OUR_MARKERS
                            for h in (e.get("hooks") or []) if isinstance(h, dict))]
 
     script = shlex.quote(str(REPO / "ccsync.py"))
     router = REPO / ROUTER_HOOK
+    answer_guard = REPO / ANSWER_GUARD_HOOK
+    comment_guard = REPO / COMMENT_GUARD_HOOK
 
     def command(sub: str) -> str:
         # Guard against the repo having moved/been deleted: then do nothing.
         return f'f={script}; [ -f "$f" ] && exec python3 "$f" {sub}; exit 0'
 
-    def router_command() -> str:
+    def script_command(path: Path) -> str:
         # Same guard as command(): if the repo (or the script) disappears, the
-        # hook silently does nothing instead of failing on every prompt.
-        return f'f={shlex.quote(str(router))}; [ -f "$f" ] && exec python3 "$f"; exit 0'
+        # hook silently does nothing instead of failing on every event.
+        return f'f={shlex.quote(str(path))}; [ -f "$f" ] && exec python3 "$f"; exit 0'
+
+    def router_command() -> str:
+        return script_command(router)
 
     start = without_ours(hooks.get("SessionStart"))
     stop = without_ours(hooks.get("Stop"))
     prompt = without_ours(hooks.get("UserPromptSubmit"))
+    post = without_ours(hooks.get("PostToolUse"))
     if os.environ.get("CLAUDE_CONFIG_NO_HOOKS") != "1":
         start.append({"matcher": "startup|resume", "hooks": [{
             "type": "command", "command": command("hook-start"),
@@ -855,8 +878,18 @@ def install_hooks() -> None:
             # timeout is enough; on timeout the prompt still goes through.
             prompt.append({"hooks": [{
                 "type": "command", "command": router_command(), "timeout": 10}]})
+        if answer_guard.is_file():
+            # Reads the session transcript once per turn; even a long
+            # transcript takes well under a second, so 15 s is generous. On
+            # timeout the turn simply ends unchecked.
+            stop.append({"hooks": [{
+                "type": "command", "command": script_command(answer_guard), "timeout": 15}]})
+        if comment_guard.is_file():
+            # Scans only the text the tool just wrote: pure CPU work.
+            post.append({"matcher": COMMENT_GUARD_MATCHER, "hooks": [{
+                "type": "command", "command": script_command(comment_guard), "timeout": 10}]})
     for event, entries in (("SessionStart", start), ("Stop", stop),
-                           ("UserPromptSubmit", prompt)):
+                           ("UserPromptSubmit", prompt), ("PostToolUse", post)):
         if entries:
             hooks[event] = entries
         else:

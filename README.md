@@ -14,19 +14,24 @@
 | `marketplaces.txt` | 공식이 아닌 마켓플레이스 목록 (`이름 출처`), 자동 관리 |
 | `ccsync.py` | 양방향 동기화 도구 (설치, 자동 push, 삭제) |
 | `hooks/skill-router.py` | 프롬프트 키워드로 추천 스킬을 알려 주는 UserPromptSubmit hook (아래 참고) |
+| `hooks/answer-guard.py` | 최종 답변이 `CLAUDE.md` 규칙을 지켰는지 검사하는 Stop hook (아래 참고) |
+| `hooks/comment-guard.py` | 새로 쓴 코드 주석의 한글을 찾는 PostToolUse hook (아래 참고) |
 | `install.sh` | 설치 진입점. `ccsync.py install`을 실행하고, python3가 없으면 단순 복사 |
 | `sync-from-local.sh` | 수동 동기화 (`ccsync.py sync`와 같음) |
 | `cloud-setup-script.sh` | 클라우드 환경의 **Setup script** 칸에 넣을 내용 |
 
 ## 자동 동기화 동작
 
-`install.sh`를 한 번 실행하면 그 머신의 `~/.claude/settings.json`에 hook 세 개가 등록됩니다.
+`install.sh`를 한 번 실행하면 그 머신의 `~/.claude/settings.json`에 hook 다섯 개가 등록됩니다.
+이미 설치된 머신은 다음 세션 시작(SessionStart 동기화) 때 새 hook이 자동으로 추가됩니다.
 
 | 시점 | 하는 일 |
 | :--- | :--- |
 | **세션 시작** (SessionStart) | 저장소 pull → 이 머신에서 바뀐 것 push → 저장소 내용 설치 |
 | **응답이 끝날 때마다** (Stop) | 로컬 변경 검사(네트워크 없이 약 0.1초) → 변경이 있을 때만 pull·commit·push |
+| **응답이 끝날 때마다** (Stop) | `hooks/answer-guard.py`가 최종 답변의 한국어 여부·"사용한 스킬" 줄·💡 알림을 검사하고, 어기면 다시 쓰게 함 |
 | **프롬프트를 보낼 때마다** (UserPromptSubmit) | `hooks/skill-router.py`가 프롬프트 키워드로 작업 의도를 찾아 추천 스킬을 Claude 문맥에 넣음 |
+| **파일을 고칠 때마다** (PostToolUse: Edit·Write·MultiEdit) | `hooks/comment-guard.py`가 새로 쓴 코드 주석에 한글이 있으면 영문으로 고치라고 알림 |
 
 ### 스킬 자동 추천 (skill-router)
 `CLAUDE.md`의 "의도별 기본 매핑" 지침은 Claude가 스스로 판단해 따르므로 빠질 수 있습니다.
@@ -38,6 +43,33 @@ skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를
 - `/명령`으로 시작하는 프롬프트, 일치하는 키워드가 없는 프롬프트에는 아무것도 넣지 않습니다.
 - 끄려면 환경변수 `CLAUDE_SKILL_ROUTER=0`을 설정하거나 `/hooks`에서 비활성화하세요.
 - 오류가 나도 항상 exit 0으로 끝나 프롬프트를 막지 않습니다.
+
+### 전역 지침 검사 (answer-guard, comment-guard)
+`CLAUDE.md`의 규칙 가운데 스크립트로 판단할 수 있는 것만 하네스가 직접 검사합니다. 긴 세션, 특히 서브에이전트
+결과가 돌아오는 턴은 사용자 프롬프트가 없어 skill-router가 실행되지 않고, 이때 답변이 영어로 흘러간 적이 있어 만들었습니다.
+
+**answer-guard (Stop)** — 메인 세션의 턴이 끝날 때마다 transcript에서 이번 턴을 다시 구성해 검사합니다.
+
+| 검사 | 기준 | 건너뛰는 경우 |
+| :--- | :--- | :--- |
+| 한국어 답변 | 코드 블록·인라인 코드·URL·경로를 뺀 뒤, 한글이 든 단어 비율이 35% 미만이면 위반 | 단어가 12개 미만, 사용자의 마지막 프롬프트에 한글이 없고 영문이 많을 때 |
+| "사용한 스킬" 줄 | 최종 답변 마지막 8줄 안에 "사용한 스킬"(또는 "사용 스킬")이 있어야 함. Skill 도구로 부른 스킬 이름도 답변에 있어야 함 | 도구를 쓰지 않은 턴의 200자 미만 짧은 답변 |
+| 💡 알림 | Skill 도구를 쓴 턴이면 답변 어딘가에 💡가 있어야 함 | Skill 도구를 쓰지 않은 턴 |
+
+- 위반하면 `{"decision":"block"}`으로 턴을 이어 가게 하고, 이유를 받은 Claude가 최종 답변만 다시 씁니다.
+- 연속으로 두 번 막지 않습니다(`stop_hook_active`면 통과). 무한 반복이 생기지 않습니다.
+- 이번 세션 transcript(61턴)로 재현해 보니 영어 답변은 모두 0%, 한국어 답변은 표가 많은 경우에도 47% 이상이었습니다.
+- 끄려면 환경변수 `CLAUDE_ANSWER_GUARD=0`.
+
+**comment-guard (PostToolUse)** — Edit·Write·MultiEdit 직후, 방금 쓴 텍스트의 주석만 추출해 한글을 찾습니다.
+
+- 확장자로 언어를 정합니다(C/C++/C#/Java/JS/TS/Go/Rust, Python, 셸, PowerShell, SQL, XAML/XML, 배치 등). `.md`·`.txt`·`.json` 같은 문서는 검사하지 않습니다.
+- 문자열 리터럴 안의 한글(UI 문구 등)은 문제 삼지 않습니다. Python docstring은 주석으로 봅니다.
+- Edit에서 `old_string`에 이미 있던 주석 줄은 제외하므로, 기존 레거시 한글 주석 옆을 고쳐도 경고가 나지 않습니다.
+- 편집을 되돌리지는 않고, 해당 주석을 Claude에게 알려 바로 고치게 합니다.
+- 끄려면 환경변수 `CLAUDE_COMMENT_GUARD=0`.
+
+두 hook 모두 내부 오류가 나면 exit 0으로 조용히 통과하므로 세션을 막지 않습니다.
 
 자동으로 push되는 것:
 - `~/.claude/skills/`에 새로 추가하거나 수정한 스킬
