@@ -13,18 +13,31 @@
 | `plugins.txt` | 설치할 플러그인 목록 (`이름@마켓플레이스`) |
 | `marketplaces.txt` | 공식이 아닌 마켓플레이스 목록 (`이름 출처`), 자동 관리 |
 | `ccsync.py` | 양방향 동기화 도구 (설치, 자동 push, 삭제) |
+| `hooks/skill-router.py` | 프롬프트 키워드로 추천 스킬을 알려 주는 UserPromptSubmit hook (아래 참고) |
 | `install.sh` | 설치 진입점. `ccsync.py install`을 실행하고, python3가 없으면 단순 복사 |
 | `sync-from-local.sh` | 수동 동기화 (`ccsync.py sync`와 같음) |
 | `cloud-setup-script.sh` | 클라우드 환경의 **Setup script** 칸에 넣을 내용 |
 
 ## 자동 동기화 동작
 
-`install.sh`를 한 번 실행하면 그 머신의 `~/.claude/settings.json`에 hook 두 개가 등록됩니다.
+`install.sh`를 한 번 실행하면 그 머신의 `~/.claude/settings.json`에 hook 세 개가 등록됩니다.
 
 | 시점 | 하는 일 |
 | :--- | :--- |
 | **세션 시작** (SessionStart) | 저장소 pull → 이 머신에서 바뀐 것 push → 저장소 내용 설치 |
 | **응답이 끝날 때마다** (Stop) | 로컬 변경 검사(네트워크 없이 약 0.1초) → 변경이 있을 때만 pull·commit·push |
+| **프롬프트를 보낼 때마다** (UserPromptSubmit) | `hooks/skill-router.py`가 프롬프트 키워드로 작업 의도를 찾아 추천 스킬을 Claude 문맥에 넣음 |
+
+### 스킬 자동 추천 (skill-router)
+`CLAUDE.md`의 "의도별 기본 매핑" 지침은 Claude가 스스로 판단해 따르므로 빠질 수 있습니다.
+skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를 들어 "소스코드를 분석해줘"라고 하면
+`code-modernization:modernize-map` 같은 추천이 항상 문맥에 들어갑니다. 최종 적용 여부는 Claude가 판단하고,
+쓰지 않으면 이유를 밝히도록 `CLAUDE.md`에 적어 두었습니다.
+
+- 규칙은 `hooks/skill-router.py`의 `RULES` 표에 있습니다. `CLAUDE.md` 매핑 표를 고치면 이 표도 함께 고치세요.
+- `/명령`으로 시작하는 프롬프트, 일치하는 키워드가 없는 프롬프트에는 아무것도 넣지 않습니다.
+- 끄려면 환경변수 `CLAUDE_SKILL_ROUTER=0`을 설정하거나 `/hooks`에서 비활성화하세요.
+- 오류가 나도 항상 exit 0으로 끝나 프롬프트를 막지 않습니다.
 
 자동으로 push되는 것:
 - `~/.claude/skills/`에 새로 추가하거나 수정한 스킬

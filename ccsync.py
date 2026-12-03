@@ -158,6 +158,11 @@ FALLBACK_GIT_EMAIL = "claude-config-sync@localhost"
 
 # Marker that identifies hook entries written by this tool in settings.json.
 HOOK_MARKER = "ccsync.py"
+# Repo-relative path of the UserPromptSubmit hook that recommends skills by
+# prompt keywords (see hooks/skill-router.py). Its file name doubles as the
+# marker for the settings.json entry, exactly like HOOK_MARKER above.
+ROUTER_HOOK = Path("hooks") / "skill-router.py"
+ROUTER_MARKER = ROUTER_HOOK.name
 
 # Repo file listing skill names / plugin ids that are never pushed nor
 # installed: things a platform drops into ~/.claude by itself (for example
@@ -787,11 +792,16 @@ def install_plugins(deadline: float) -> list[str]:
 
 
 def install_hooks() -> None:
-    """Add (or refresh) this tool's SessionStart/Stop hooks in TARGET/settings.json.
+    """Add (or refresh) this tool's hooks in TARGET/settings.json.
+
+    Hooks written here:
+      * SessionStart / Stop  -> ccsync.py hook-start / hook-stop (two-way sync)
+      * UserPromptSubmit     -> hooks/skill-router.py (keyword -> skill hint),
+                                only when that file exists in the repo
 
     Existing settings and other hooks are preserved; only entries whose command
-    contains HOOK_MARKER are replaced. Set CLAUDE_CONFIG_NO_HOOKS=1 to remove
-    them instead.
+    contains HOOK_MARKER or ROUTER_MARKER are replaced. Set
+    CLAUDE_CONFIG_NO_HOOKS=1 to remove them instead.
     """
     path = TARGET / "settings.json"
     if path.exists():
@@ -811,25 +821,42 @@ def install_hooks() -> None:
         """Drop the hook groups that this tool wrote earlier."""
         if not isinstance(entries, list):
             return []
+        # A group is "ours" when any of its commands carries one of our
+        # markers; such groups are dropped and re-added below, so repeated
+        # installs never duplicate entries and stale paths get refreshed.
         return [e for e in entries
-                if not any(HOOK_MARKER in str(h.get("command", ""))
+                if not any(marker in str(h.get("command", ""))
+                           for marker in (HOOK_MARKER, ROUTER_MARKER)
                            for h in (e.get("hooks") or []) if isinstance(h, dict))]
 
     script = shlex.quote(str(REPO / "ccsync.py"))
+    router = REPO / ROUTER_HOOK
 
     def command(sub: str) -> str:
         # Guard against the repo having moved/been deleted: then do nothing.
         return f'f={script}; [ -f "$f" ] && exec python3 "$f" {sub}; exit 0'
 
+    def router_command() -> str:
+        # Same guard as command(): if the repo (or the script) disappears, the
+        # hook silently does nothing instead of failing on every prompt.
+        return f'f={shlex.quote(str(router))}; [ -f "$f" ] && exec python3 "$f"; exit 0'
+
     start = without_ours(hooks.get("SessionStart"))
     stop = without_ours(hooks.get("Stop"))
+    prompt = without_ours(hooks.get("UserPromptSubmit"))
     if os.environ.get("CLAUDE_CONFIG_NO_HOOKS") != "1":
         start.append({"matcher": "startup|resume", "hooks": [{
             "type": "command", "command": command("hook-start"),
             "timeout": HOOK_START_BUDGET + 30, "statusMessage": "claude-config 동기화 중..."}]})
         stop.append({"hooks": [{
             "type": "command", "command": command("hook-stop"), "timeout": 90}]})
-    for event, entries in (("SessionStart", start), ("Stop", stop)):
+        if router.is_file():
+            # Keyword matching is pure CPU work on the prompt text, so a short
+            # timeout is enough; on timeout the prompt still goes through.
+            prompt.append({"hooks": [{
+                "type": "command", "command": router_command(), "timeout": 10}]})
+    for event, entries in (("SessionStart", start), ("Stop", stop),
+                           ("UserPromptSubmit", prompt)):
         if entries:
             hooks[event] = entries
         else:
