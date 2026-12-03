@@ -27,17 +27,31 @@
 
 | 작업 의도 | 스킬 |
 | :--- | :--- |
-| 소스코드 분석·구조 파악 (변경분이 아닌 코드베이스 전체) | `code-modernization:modernize-map`, `code-modernization:modernize-assess`, `design-doc-mermaid` (여러 영역이면 `dispatching-parallel-agents`, 에이전트는 `code-modernization:legacy-analyst`) |
+| 소스코드 분석·구조 파악 (변경분이 아닌 코드베이스 전체) | `code-modernization:modernize-map`, `code-modernization:modernize-assess`, `design-doc-mermaid`, `dispatching-parallel-agents` (분석 에이전트는 code-modernization:legacy-analyst) |
 | 요구사항 추적·업무 규칙 추출 | `code-modernization:modernize-extract-rules` |
-| C/C++ 코드 리뷰·안전성 | `code-review`(변경분 diff 대상), `cpp-coding-standards`, `cpp-pro`; 전체 코드 안전성 점검은 `claude-security:claude-security` |
+| 문서 파일 읽기·작성 (PDF/Word/Excel/PowerPoint, 사양서 포함) | `anthropic-skills:pdf`, `anthropic-skills:docx`, `anthropic-skills:xlsx`, `anthropic-skills:pptx` |
+| 기술 문서 작성 (README, 매뉴얼, runbook) | `engineering:documentation` |
+| 리뷰 피드백 대응 | `receiving-code-review` |
+| 코드 리뷰 (변경분 diff 대상) | `code-review`, `requesting-code-review` |
+| C/C++·임베디드 코드 | `cpp-coding-standards`, `cpp-pro` |
 | 버그 조사·근본 원인 | `diagnosing-bugs`, `systematic-debugging` |
-| 신규 기능·구현 | `test-driven-development`(`tdd`), `subagent-driven-development` |
-| 아키텍처·코드베이스 설계 | `codebase-design`, `brainstorming` (`/improve-codebase-architecture`는 사용자 직접 호출) |
-| 아키텍처·시퀀스 다이어그램 | `design-doc-mermaid` |
+| 보안 점검 (코드 전체 안전성 포함) | `claude-security:claude-security`, `claude-security:attack-surface-analysis`, `security-review`, `code-modernization:modernize-harden` |
+| 코드 품질·기술 부채·단순화 | `engineering:tech-debt`, `simplify`, `karpathy-guidelines` |
+| 테스트 전략·테스트 작성 | `engineering:testing-strategy`, `test-driven-development` |
+| 신규 기능·구현 | `brainstorming`, `test-driven-development`, `writing-plans` |
+| 작성된 계획 실행 | `executing-plans`, `subagent-driven-development` |
+| 아키텍처·설계·리팩터링 | `codebase-design`, `brainstorming`, `engineering:architecture`(ADR), `engineering:system-design` (`/improve-codebase-architecture`는 사용자 직접 호출) |
+| 다이어그램 (아키텍처·시퀀스·상태) | `design-doc-mermaid` |
+| 버전 업그레이드·마이그레이션 | `code-modernization:modernize-uplift` |
 | Python 최적화·테스트 | `python-performance-optimization`, `python-testing-patterns`, `python-design-patterns` |
 | Git·브랜치 관리 | `using-git-worktrees`, `finishing-a-development-branch` |
+| 작업 완료·커밋 전 검증 | `verification-before-completion` |
+| 커밋·PR 작성 | `commit-commands:commit`, `commit-commands:commit-push-pr` |
 | 프롬프트 작성·튜닝 | `prompt-master` |
 | 새 스킬 작성 | `skill-creator`, `writing-skills` |
+| Claude API·MCP·플러그인·Agent SDK 개발 | `claude-api`, `mcp-builder`, `mcp-server-dev:build-mcp-server`, `plugin-dev:create-plugin`, `agent-sdk-dev:new-sdk-app` |
+| 데이터 분석·차트·시각화 | `dataviz`, `data:analyze` |
+| Claude Code 설정·hook | `update-config` |
 | 메모리·교훈 기록 | `remember` |
 
 - 접근 방식이 여러 가지면(예: 즉시 리팩터링 vs TDD) 추천 스킬과 대안을 짧게 제시한 뒤 추천안으로 진행한다.
@@ -46,3 +60,5 @@
 - 프롬프트 제출 시 `skill-router` hook(UserPromptSubmit)이 키워드에 맞는 추천 스킬을 `[skill-router]` 문맥으로 주입한다. 주입된 추천은 검토해 맞으면 적용하고, 쓰지 않으면 그 이유를 한 줄로 밝힌다.
 - 응답이 끝날 때 `answer-guard` hook(Stop)이 최종 답변을 검사한다(한국어 여부, 끝의 "사용한 스킬" 줄, Skill 도구를 썼을 때 💡 알림). `[answer-guard]`로 되돌려지면 작업을 다시 하지 말고 지적된 항목만 고친 최종 답변을 다시 쓴다.
 - 파일을 Edit/Write하면 `comment-guard` hook(PostToolUse)이 새로 쓴 코드 주석의 한글을 찾는다. `[comment-guard]` 알림을 받으면 그 주석을 바로 영문으로 고친다.
+- 이 표와 `hooks/skill-router.py`의 `RULES`는 같은 스킬 목록을 유지한다. 한쪽을 고치면 다른 쪽도 고치고, claude-config 저장소에서 `python3 check-skill-routes.py`로 일치 여부와 설치 여부를 점검한다.
+- 표에 없는 스킬도 스킬 목록 설명이 작업과 맞으면 사용한다. 표는 자주 놓치는 경우를 보강하는 기본값이다.

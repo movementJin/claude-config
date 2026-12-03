@@ -32,7 +32,9 @@ Installation
 ------------
 `ccsync.py install` (run by install.sh and by the SessionStart sync hook)
 registers this file as a UserPromptSubmit hook in ~/.claude/settings.json.
-Keep the RULES table below in sync with the mapping table in CLAUDE.md.
+Keep the RULES table below in sync with the mapping table in CLAUDE.md;
+`python3 check-skill-routes.py` (repo root) verifies that both name the same
+skills and that every named skill is actually installed on this machine.
 """
 
 from __future__ import annotations
@@ -69,6 +71,31 @@ RULES: list[tuple[str, list[str], list[str]]] = [
         ["code-modernization:modernize-extract-rules"],
     ),
     (
+        # Reading or producing office/PDF files (specs such as SRS/SwRS are
+        # often delivered as PDF or Word files).
+        "문서 파일 읽기·작성 (PDF/Word/Excel/PowerPoint)",
+        [r"\bpdf\b", r"\.docx?\b", r"\bword\s*(?:file|document|doc)", r"워드",
+         r"엑셀", r"\bexcel\b", r"\.xlsx?\b", r"\.csv\b", r"스프레드\s*시트",
+         r"spreadsheet", r"파워\s*포인트", r"\bpptx?\b", r"슬라이드", r"사양서"],
+        ["anthropic-skills:pdf", "anthropic-skills:docx", "anthropic-skills:xlsx",
+         "anthropic-skills:pptx"],
+    ),
+    (
+        "기술 문서 작성",
+        [r"문서화", r"문서\s*(?:를|을)?\s*(?:작성|만들|정리)", r"readme", r"매뉴얼",
+         r"가이드\s*(?:작성|문서)", r"runbook", r"document\s+(?:this|the)",
+         r"write\s+(?:the\s+)?docs"],
+        ["engineering:documentation"],
+    ),
+    (
+        # Receiving feedback must be checked before the generic review rule,
+        # because prompts such as "리뷰 의견 반영해줘" also contain "리뷰".
+        "리뷰 피드백 대응",
+        [r"리뷰\s*(?:의견|코멘트|지적|피드백)", r"피드백\s*(?:을|를)?\s*반영",
+         r"지적\s*사항", r"review\s+(?:comments?|feedback)", r"address\s+(?:the\s+)?feedback"],
+        ["receiving-code-review"],
+    ),
+    (
         "코드 리뷰",
         [r"리뷰", r"검토", r"\breview", r"pull\s*request", r"\bpr\b", r"\bdiff\b"],
         ["code-review", "requesting-code-review"],
@@ -89,8 +116,22 @@ RULES: list[tuple[str, list[str], list[str]]] = [
     (
         "보안 점검",
         [r"보안", r"취약", r"security", r"vulnerab", r"\bcve\b", r"owasp",
-         r"injection"],
-        ["claude-security:claude-security"],
+         r"injection", r"공격\s*표면", r"attack\s*surface", r"하드닝", r"harden"],
+        ["claude-security:claude-security", "claude-security:attack-surface-analysis",
+         "security-review", "code-modernization:modernize-harden"],
+    ),
+    (
+        "코드 품질·기술 부채·단순화",
+        [r"기술\s*부채", r"코드\s*품질", r"단순화", r"간결하게", r"중복\s*제거",
+         r"정리\s*해", r"tech(?:nical)?\s*debt", r"code\s*quality", r"simplif",
+         r"clean\s*up", r"code\s*health"],
+        ["engineering:tech-debt", "simplify", "karpathy-guidelines"],
+    ),
+    (
+        "테스트 전략·테스트 작성",
+        [r"테스트\s*(?:전략|계획|케이스|코드|작성)", r"단위\s*테스트", r"커버리지",
+         r"test\s*(?:strategy|plan|cases?)", r"unit\s*tests?", r"coverage"],
+        ["engineering:testing-strategy", "test-driven-development"],
     ),
     (
         "신규 기능·구현",
@@ -99,10 +140,23 @@ RULES: list[tuple[str, list[str], list[str]]] = [
         ["brainstorming", "test-driven-development", "writing-plans"],
     ),
     (
+        "작성된 계획 실행",
+        [r"계획\s*(?:대로|을\s*실행|실행)", r"플랜\s*(?:대로|실행)", r"단계별로\s*진행",
+         r"execute\s+(?:the\s+)?plan", r"implementation\s+plan"],
+        ["executing-plans", "subagent-driven-development"],
+    ),
+    (
         "아키텍처·설계·리팩터링",
         [r"아키텍처", r"설계", r"리팩[터토]링?", r"architecture", r"refactor",
-         r"\bdesign\b"],
-        ["codebase-design", "brainstorming"],
+         r"\bdesign\b", r"\badr\b", r"시스템\s*설계", r"system\s*design"],
+        ["codebase-design", "brainstorming", "engineering:architecture",
+         "engineering:system-design"],
+    ),
+    (
+        "버전 업그레이드·마이그레이션",
+        [r"업그레이드", r"마이그레이션", r"버전\s*(?:을|를)?\s*올", r"upgrade",
+         r"migrat"],
+        ["code-modernization:modernize-uplift"],
     ),
     (
         "다이어그램",
@@ -128,6 +182,12 @@ RULES: list[tuple[str, list[str], list[str]]] = [
         ["verification-before-completion"],
     ),
     (
+        "커밋·PR 작성",
+        [r"커밋", r"\bcommit", r"pr\s*(?:을|를)?\s*(?:만들|생성|올려|열어)",
+         r"(?:open|create)\s+(?:a\s+)?(?:pr|pull\s*request)"],
+        ["commit-commands:commit", "commit-commands:commit-push-pr"],
+    ),
+    (
         "프롬프트 작성·튜닝",
         [r"프롬프트\s*(?:작성|개선|튜닝|만들)", r"(?:write|improve|tune)\s+(?:a\s+)?prompt"],
         ["prompt-master"],
@@ -137,6 +197,19 @@ RULES: list[tuple[str, list[str], list[str]]] = [
         [r"스킬\s*(?:을|를)?\s*(?:만들|작성|생성)", r"새\s*스킬",
          r"(?:create|write|build)\s+(?:a\s+)?skill"],
         ["skill-creator", "writing-skills"],
+    ),
+    (
+        "Claude API·MCP·플러그인·Agent SDK 개발",
+        [r"claude\s*api", r"anthropic\s*(?:api|sdk)", r"\bmcp\b", r"플러그인\s*(?:을|를)?\s*(?:만들|개발|작성)",
+         r"(?:create|build|write)\s+(?:a\s+)?plugin", r"agent\s*sdk"],
+        ["claude-api", "mcp-builder", "mcp-server-dev:build-mcp-server",
+         "plugin-dev:create-plugin", "agent-sdk-dev:new-sdk-app"],
+    ),
+    (
+        "데이터 분석·차트·시각화",
+        [r"차트", r"그래프", r"시각화", r"대시보드", r"\bchart", r"\bgraph\b",
+         r"\bplot", r"visuali[sz]", r"dashboard"],
+        ["dataviz", "data:analyze"],
     ),
     (
         "Claude Code 설정·hook",
@@ -153,7 +226,7 @@ RULES: list[tuple[str, list[str], list[str]]] = [
 # Upper bound on how many intents are reported for one prompt. A long prompt
 # can hit many rules; listing all of them would dilute the hint, so only the
 # first N rules (table order = priority order) are kept.
-MAX_RULES = 5
+MAX_RULES = 6
 
 # Prompts longer than this are only scanned up to this many characters. Huge
 # pastes (logs, whole files) would otherwise trigger nearly every rule.

@@ -16,6 +16,7 @@
 | `hooks/skill-router.py` | 프롬프트 키워드로 추천 스킬을 알려 주는 UserPromptSubmit hook (아래 참고) |
 | `hooks/answer-guard.py` | 최종 답변이 `CLAUDE.md` 규칙을 지켰는지 검사하는 Stop hook (아래 참고) |
 | `hooks/comment-guard.py` | 새로 쓴 코드 주석의 한글을 찾는 PostToolUse hook (아래 참고) |
+| `check-skill-routes.py` | `CLAUDE.md` 매핑 표와 skill-router 규칙이 일치하고 모두 설치돼 있는지 점검 |
 | `install.sh` | 설치 진입점. `ccsync.py install`을 실행하고, python3가 없으면 단순 복사 |
 | `sync-from-local.sh` | 수동 동기화 (`ccsync.py sync`와 같음) |
 | `cloud-setup-script.sh` | 클라우드 환경의 **Setup script** 칸에 넣을 내용 |
@@ -40,6 +41,11 @@ skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를
 쓰지 않으면 이유를 밝히도록 `CLAUDE.md`에 적어 두었습니다.
 
 - 규칙은 `hooks/skill-router.py`의 `RULES` 표에 있습니다. `CLAUDE.md` 매핑 표를 고치면 이 표도 함께 고치세요.
+- 고친 뒤에는 `python3 check-skill-routes.py`로 점검하세요. 다음을 확인하고, 문제가 있으면 exit 1로 끝납니다.
+  - 정규식 오류
+  - 설치되지 않은 스킬(플러그인 삭제·비활성화·이름 변경)
+  - 두 표의 스킬 목록 불일치
+- Claude Code에 내장된 스킬(`simplify`, `security-review` 등)은 디스크에 파일이 없어 스크립트의 `BUILTIN_SKILLS`에 직접 적어 둡니다.
 - `/명령`으로 시작하는 프롬프트, 일치하는 키워드가 없는 프롬프트에는 아무것도 넣지 않습니다.
 - 끄려면 환경변수 `CLAUDE_SKILL_ROUTER=0`을 설정하거나 `/hooks`에서 비활성화하세요.
 - 오류가 나도 항상 exit 0으로 끝나 프롬프트를 막지 않습니다.
