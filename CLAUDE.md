@@ -27,7 +27,9 @@
 
 | 작업 의도 | 스킬 |
 | :--- | :--- |
-| C/C++ 코드 리뷰·안전성 | `code-review`, `cpp-coding-standards`, `cpp-pro` |
+| 소스코드 분석·구조 파악 (변경분이 아닌 코드베이스 전체) | `code-modernization:modernize-map`, `code-modernization:modernize-assess`, `design-doc-mermaid` (여러 영역이면 `dispatching-parallel-agents`, 에이전트는 `code-modernization:legacy-analyst`) |
+| 요구사항 추적·업무 규칙 추출 | `code-modernization:modernize-extract-rules` |
+| C/C++ 코드 리뷰·안전성 | `code-review`(변경분 diff 대상), `cpp-coding-standards`, `cpp-pro`; 전체 코드 안전성 점검은 `claude-security:claude-security` |
 | 버그 조사·근본 원인 | `diagnosing-bugs`, `systematic-debugging` |
 | 신규 기능·구현 | `test-driven-development`(`tdd`), `subagent-driven-development` |
 | 아키텍처·코드베이스 설계 | `codebase-design`, `brainstorming` (`/improve-codebase-architecture`는 사용자 직접 호출) |
@@ -39,3 +41,6 @@
 | 메모리·교훈 기록 | `remember` |
 
 - 접근 방식이 여러 가지면(예: 즉시 리팩터링 vs TDD) 추천 스킬과 대안을 짧게 제시한 뒤 추천안으로 진행한다.
+- `modernize-*` 스킬은 이름과 달리 "현대화"가 목적이 아니어도 코드 분석·구조 파악·규칙 추출에 쓴다.
+- 서브에이전트에 작업을 맡길 때도 위 매핑에서 해당 스킬을 골라 프롬프트에 사용하라고 명시한다.
+- 프롬프트 제출 시 `skill-router` hook(UserPromptSubmit)이 키워드에 맞는 추천 스킬을 `[skill-router]` 문맥으로 주입한다. 주입된 추천은 검토해 맞으면 적용하고, 쓰지 않으면 그 이유를 한 줄로 밝힌다.
