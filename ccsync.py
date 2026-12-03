@@ -468,10 +468,13 @@ def synced_plugins_mapped() -> set[str]:
     """Plugins installed from the claude.ai "Plugins" menu, as official-marketplace ids.
 
     claude.ai syncs those plugins into ~/.claude/plugins/synced/<bucket>/<uuid>/
-    and they only reach machines signed in to the same account (not cloud
-    sessions). When the same plugin exists in the official marketplace, it is
-    reported as "<name>@claude-plugins-official" so it can be pushed to
-    plugins.txt and installed everywhere.
+    on machines signed in to the same account, including cloud containers.
+    The Claude Code CLI does NOT load plugins from that folder (they are absent
+    from installed_plugins.json and enabledPlugins), so their presence must
+    never be taken as "already installed". When the same plugin exists in the
+    official marketplace, it is reported as "<name>@claude-plugins-official"
+    so it can be pushed to plugins.txt (machine -> repo direction only) and
+    then installed for real by install_plugins().
     """
     out = set()
     official = TARGET / "plugins" / "marketplaces" / OFFICIAL_MARKETPLACE
@@ -485,7 +488,12 @@ def synced_plugins_mapped() -> set[str]:
 
 
 def local_plugins() -> set[str]:
-    """Every plugin id this machine effectively has (installed or claude.ai-synced)."""
+    """Every plugin id this machine knows about (installed or claude.ai-synced).
+
+    Use this only for the machine -> repo direction (finding plugins worth
+    adding to plugins.txt). To decide whether a plugin still needs installing,
+    use installed_plugins(): a claude.ai-synced copy is not loaded by the CLI.
+    """
     return installed_plugins() | synced_plugins_mapped()
 
 
@@ -786,7 +794,11 @@ def install_plugins(deadline: float) -> list[str]:
         ok, err = run_claude(["plugin", "marketplace", "add", src], PLUGIN_TIMEOUT)
         log(f"marketplace add {src}: {'ok' if ok else err}")
 
-    have = local_plugins()
+    # Only plugins the CLI really loads count as present. Plugins that exist
+    # solely under plugins/synced/ (claude.ai sync) are not loaded by the CLI,
+    # so skipping them here left them permanently missing (e.g. in cloud
+    # sessions). Install them from the marketplace like any other plugin.
+    have = installed_plugins()
     ignored = ignored_names()
     for pid in read_list(REPO / "plugins.txt"):
         if pid in have or pid in ignored or not PLUGIN_ID_RE.match(pid):
