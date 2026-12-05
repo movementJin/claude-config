@@ -1207,4 +1207,16 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # On Windows the console/pipe encoding is often a legacy code page such as
+    # cp949 (Korean). Messages from the `claude` CLI contain characters like
+    # U+2718 that cp949 cannot encode, and a plain print() then raises
+    # UnicodeEncodeError and aborts the whole install. Force UTF-8 output and
+    # replace anything unencodable instead of crashing. reconfigure() exists on
+    # the standard text streams since Python 3.7; guard it for odd stdout
+    # replacements (e.g. when a harness swaps in a non-TextIOWrapper object).
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     sys.exit(main())
