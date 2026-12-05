@@ -82,3 +82,4 @@ twelvelabs@twelvelabs-plugins
 
 # Not installable from Claude Code: "parallel" (Parallel Web Systems) is a
 # claude.ai-only plugin with no public marketplace.
+clangd-lsp@claude-plugins-official
