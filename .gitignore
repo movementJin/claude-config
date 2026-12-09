@@ -1,2 +1,5 @@
 .DS_Store
 *.tmp.*
+# Python bytecode caches created when the hooks run
+__pycache__/
+*.pyc
