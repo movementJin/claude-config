@@ -56,10 +56,10 @@
 | :--- | :--- |
 | 소스코드 분석·구조 파악 (변경분이 아닌 코드베이스 전체) | `code-modernization:modernize-map`, `code-modernization:modernize-assess`, `design-doc-mermaid`, `dispatching-parallel-agents` (분석 에이전트는 code-modernization:legacy-analyst) |
 | 요구사항 추적·업무 규칙 추출 | `code-modernization:modernize-extract-rules` |
-| 문서 파일 읽기·작성 (PDF/Word/Excel/PowerPoint, 사양서 포함) | `anthropic-skills:pdf`, `anthropic-skills:docx`, `anthropic-skills:xlsx`, `anthropic-skills:pptx` |
+| 문서 파일 읽기·작성 (PDF/Word/Excel/PowerPoint, 사양서 포함) | `anthropic-skills:pdf`, `anthropic-skills:docx`, `anthropic-skills:xlsx`, `anthropic-skills:pptx`, `pdf-viewer:view-pdf`(PDF 주석·양식·서명) |
 | 기술 문서 작성 (README, 매뉴얼, runbook) | `engineering:documentation` |
 | 리뷰 피드백 대응 | `receiving-code-review` |
-| 코드 리뷰 (변경분 diff 대상) | `code-review`, `requesting-code-review` |
+| 코드 리뷰 (변경분 diff 대상) | `code-review`, `requesting-code-review`, `code-review:code-review`(GitHub PR) |
 | C/C++·임베디드 코드 | `cpp-coding-standards`, `cpp-pro` |
 | 버그 조사·근본 원인 | `diagnosing-bugs`, `systematic-debugging` |
 | 보안 점검 (코드 전체 안전성 포함) | `claude-security:claude-security`, `claude-security:attack-surface-analysis`, `security-review`, `code-modernization:modernize-harden` |

@@ -77,8 +77,10 @@ RULES: list[tuple[str, list[str], list[str]]] = [
         [r"\bpdf\b", r"\.docx?\b", r"\bword\s*(?:file|document|doc)", r"워드",
          r"엑셀", r"\bexcel\b", r"\.xlsx?\b", r"\.csv\b", r"스프레드\s*시트",
          r"spreadsheet", r"파워\s*포인트", r"\bpptx?\b", r"슬라이드", r"사양서"],
+        # pdf-viewer:view-pdf covers interactive PDF work (annotate, fill
+        # forms, sign); the anthropic-skills ones cover reading/generating.
         ["anthropic-skills:pdf", "anthropic-skills:docx", "anthropic-skills:xlsx",
-         "anthropic-skills:pptx"],
+         "anthropic-skills:pptx", "pdf-viewer:view-pdf"],
     ),
     (
         "기술 문서 작성",
@@ -98,7 +100,9 @@ RULES: list[tuple[str, list[str], list[str]]] = [
     (
         "코드 리뷰",
         [r"리뷰", r"검토", r"\breview", r"pull\s*request", r"\bpr\b", r"\bdiff\b"],
-        ["code-review", "requesting-code-review"],
+        # code-review:code-review (plugin) reviews a GitHub pull request;
+        # the personal code-review skill reviews local changes since a point.
+        ["code-review", "requesting-code-review", "code-review:code-review"],
     ),
     (
         "C/C++·임베디드 코드",
@@ -252,8 +256,15 @@ def match_rules(prompt: str) -> list[tuple[str, list[str]]]:
     """Return (label, skills) for every rule whose patterns hit the prompt."""
     text = prompt[:MAX_SCAN_CHARS]
     hits: list[tuple[str, list[str]]] = []
+    # re.ASCII makes \b treat Hangul as a non-word character. Without it an
+    # English keyword followed directly by a Korean particle (e.g. "PDF" +
+    # the locative particle "e", "PR" + the object particle "eul") has no
+    # word boundary after it and never matches.
+    # No pattern relies on \w matching Hangul, and \s still covers the
+    # ordinary spaces used in prompts.
+    flags = re.IGNORECASE | re.ASCII
     for label, patterns, skills in RULES:
-        if any(re.search(p, text, re.IGNORECASE) for p in patterns):
+        if any(re.search(p, text, flags) for p in patterns):
             hits.append((label, skills))
         if len(hits) >= MAX_RULES:
             break
