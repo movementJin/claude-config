@@ -81,7 +81,8 @@ skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를
 - `~/.claude/skills/`에 새로 추가하거나 수정한 스킬
 - `~/.claude/CLAUDE.md` 수정
 - `claude plugin install`(또는 `/plugin`)로 user 범위에 설치한 플러그인과 그 마켓플레이스
-- claude.ai **플러그인 메뉴**로 설치한 플러그인 (공식 마켓플레이스에 같은 플러그인이 있을 때)
+- claude.ai **플러그인 메뉴**로 설치한 플러그인 (공식 마켓플레이스나 이미 등록된 다른 마켓플레이스에 같은 플러그인이 있을 때. 어디에도 없는 플러그인(예: `humanizer`)은 claude.ai 동기화로만 들어옵니다)
+- 기기에서 새로 찾은 플러그인은 `plugins.txt` 맨 끝의 "Added automatically by ccsync" 섹션에 추가됩니다
 
 ### 안전장치
 - **자동으로 삭제하지 않습니다.** 로컬에서 스킬 폴더를 지워도 저장소에는 남고, 다음 세션에 다시 설치됩니다.

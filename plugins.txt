@@ -81,8 +81,14 @@ meshy-3d-printing@meshy-3d-agent
 twelvelabs@twelvelabs-plugins
 
 # Not installable from Claude Code: "parallel" (Parallel Web Systems) is a
-# claude.ai-only plugin with no public marketplace.
+# claude.ai-only plugin with no public marketplace. The same holds for
+# "humanizer" (claude.ai plugin directory only); it reaches every machine
+# signed in to the account through claude.ai sync, not through this list.
+
+# --- Added automatically by ccsync from a device ---
 clangd-lsp@claude-plugins-official
 code-review@claude-plugins-official
 math-olympiad@claude-plugins-official
 playground@claude-plugins-official
+claude-for-msft-365-install@claude-for-financial-services
+pdf-viewer@knowledge-work-plugins

@@ -246,6 +246,24 @@ def append_lines(path: Path, lines: list[str]) -> None:
     path.write_text(existing + "".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
+# Heading under which ccsync appends plugins it discovers on a machine. It is
+# meant to stay the LAST section of plugins.txt so appends land beneath it.
+AUTO_SYNC_SECTION = "# --- Added automatically by ccsync from a device ---"
+
+
+def ensure_section(path: Path, heading: str) -> None:
+    """Append `heading` (after a blank line) unless the file already has it.
+
+    The heading is only ever added once; later appends go to the end of the
+    file, which is beneath this heading as long as it remains the last one.
+    """
+    existing = path.read_text(encoding="utf-8") if path.exists() else ""
+    if heading in existing.splitlines():
+        return
+    sep = "" if not existing else ("\n" if existing.endswith("\n") else "\n\n")
+    path.write_text(existing + sep + heading + "\n", encoding="utf-8")
+
+
 def is_excluded(name: str) -> bool:
     """True for file/folder names that are never synced (see EXCLUDED_*)."""
     return name in EXCLUDED_NAMES or name.endswith(EXCLUDED_SUFFIXES)
@@ -475,15 +493,48 @@ def synced_plugins_mapped() -> set[str]:
     official marketplace, it is reported as "<name>@claude-plugins-official"
     so it can be pushed to plugins.txt (machine -> repo direction only) and
     then installed for real by install_plugins().
+
+    When the official marketplace does not carry the plugin, the other
+    marketplaces already registered on this machine are searched as well
+    (e.g. pdf-viewer lives only in knowledge-work-plugins). A plugin found in
+    none of them (claude.ai-directory-only plugins such as humanizer) is left
+    out, because the CLI would have no way to install it.
     """
     out = set()
     official = TARGET / "plugins" / "marketplaces" / OFFICIAL_MARKETPLACE
+    others = registered_marketplace_plugins()
     for manifest in (TARGET / "plugins" / "synced").glob("*/*/.claude-plugin/plugin.json"):
         name = (read_json(manifest, {}) or {}).get("name")
         if not isinstance(name, str) or not NAME_RE.match(name):
             continue
         if (official / "plugins" / name).is_dir() or (official / "external_plugins" / name).is_dir():
             out.add(f"{name}@{OFFICIAL_MARKETPLACE}")
+            continue
+        # Fallback: first registered non-official marketplace (sorted, so the
+        # choice is stable across runs and machines) that lists the plugin.
+        for mp in sorted(others):
+            if name in others[mp]:
+                out.add(f"{name}@{mp}")
+                break
+    return out
+
+
+def registered_marketplace_plugins() -> dict[str, set[str]]:
+    """Map each registered non-official marketplace to the plugin names it lists.
+
+    Reads the marketplace catalog (<clone>/.claude-plugin/marketplace.json) of
+    every marketplace in known_marketplaces.json. The official marketplace and
+    pseudo-marketplaces (IGNORED_MARKETPLACES) are skipped. Unreadable or
+    malformed catalogs simply contribute nothing.
+    """
+    out: dict[str, set[str]] = {}
+    known = read_json(TARGET / "plugins" / "known_marketplaces.json", {}) or {}
+    for mp in known:
+        if mp == OFFICIAL_MARKETPLACE or mp in IGNORED_MARKETPLACES or not NAME_RE.match(mp):
+            continue
+        catalog = read_json(TARGET / "plugins" / "marketplaces" / mp / ".claude-plugin" / "marketplace.json", {}) or {}
+        names = {p.get("name") for p in (catalog.get("plugins") or []) if isinstance(p, dict)}
+        out[mp] = {n for n in names if isinstance(n, str)}
     return out
 
 
@@ -721,6 +772,9 @@ def commit_changes(changes: dict, state: dict) -> tuple[list[str], list[str]]:
             append_lines(REPO / "marketplaces.txt", new_mp_lines)
             paths.append("marketplaces.txt")
         if new_plugin_lines:
+            # Keep machine-added plugins under one dedicated heading instead
+            # of appending them below whatever comment happens to be last.
+            ensure_section(REPO / "plugins.txt", AUTO_SYNC_SECTION)
             append_lines(REPO / "plugins.txt", new_plugin_lines)
             paths.append("plugins.txt")
             state["plugins_known"] = sorted(set(state["plugins_known"]) | set(new_plugin_lines))
