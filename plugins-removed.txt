@@ -9,22 +9,17 @@
 # plugin settings as well.
 
 # Web / frontend / cloud platforms
-frontend-design@claude-plugins-official
 auth0@claude-plugins-official
-vercel@claude-plugins-official
 liquid-skills@claude-plugins-official
 mcp-apps@claude-plugins-official
 mcp-tunnels@claude-plugins-official
-playground@claude-plugins-official
 
 # Data platforms and AI services not used here
 databricks@claude-plugins-official
 dataverse@claude-plugins-official
-snowflake-cortex-code@claude-plugins-official
 preset-cli-skills@claude-plugins-official
 streaming-skills-plugin@claude-plugins-official
 pixeltable@claude-plugins-official
-togetherai-skills@claude-plugins-official
 nvidia-skills@claude-plugins-official
 
 # Game engines
@@ -35,15 +30,12 @@ unreal-engine-skills-for-claude-code@claude-plugins-official
 discord@claude-plugins-official
 imessage@claude-plugins-official
 telegram@claude-plugins-official
-slack@claude-plugins-official
 
 # Misc
 math-olympiad@claude-plugins-official
 
 # Knowledge work outside engineering
 brand-voice@knowledge-work-plugins
-cowork-plugin-management@knowledge-work-plugins
-design@knowledge-work-plugins
 legal@knowledge-work-plugins
 product-management@knowledge-work-plugins
 productivity@knowledge-work-plugins

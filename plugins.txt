@@ -45,6 +45,18 @@ cognee-memory@cognee
 # scripts/setup-antigravity.sh and the "Antigravity" section of README.md.
 antigravity@antigravity-for-claude-code
 
+# Restored on request (2026-12-13) after the plugin diet
+# Web / front-end and design work
+vercel@claude-plugins-official
+frontend-design@claude-plugins-official
+playground@claude-plugins-official
+design@knowledge-work-plugins
+cowork-plugin-management@knowledge-work-plugins
+# AI / data services and messaging
+togetherai-skills@claude-plugins-official
+snowflake-cortex-code@claude-plugins-official
+slack@claude-plugins-official
+
 # Not installable from Claude Code: "parallel" (Parallel Web Systems) is a
 # claude.ai-only plugin with no public marketplace. The same holds for
 # "humanizer" (claude.ai plugin directory only); it reaches every machine
