@@ -1,0 +1,68 @@
+# Plugins that ccsync.py UNINSTALLS on every machine (at install / session start)
+# and never re-adds to plugins.txt, even if a machine still has them installed.
+# Format: one "plugin@marketplace" per line. Lines starting with '#' are ignored.
+# To bring a plugin back, move its line to plugins.txt.
+#
+# Removed 2026-12-13 to keep the skill listing of every session small (they are
+# unrelated to the daily work). Plugins that the claude.ai account itself has
+# enabled come back through claude.ai sync; switch those off in the claude.ai
+# plugin settings as well.
+
+# Web / frontend / cloud platforms
+frontend-design@claude-plugins-official
+auth0@claude-plugins-official
+vercel@claude-plugins-official
+liquid-skills@claude-plugins-official
+mcp-apps@claude-plugins-official
+mcp-tunnels@claude-plugins-official
+playground@claude-plugins-official
+
+# Data platforms and AI services not used here
+databricks@claude-plugins-official
+dataverse@claude-plugins-official
+snowflake-cortex-code@claude-plugins-official
+preset-cli-skills@claude-plugins-official
+streaming-skills-plugin@claude-plugins-official
+pixeltable@claude-plugins-official
+togetherai-skills@claude-plugins-official
+nvidia-skills@claude-plugins-official
+
+# Game engines
+unity@claude-plugins-official
+unreal-engine-skills-for-claude-code@claude-plugins-official
+
+# Messaging channels (need a bot token; imessage is macOS only)
+discord@claude-plugins-official
+imessage@claude-plugins-official
+telegram@claude-plugins-official
+slack@claude-plugins-official
+
+# Misc
+math-olympiad@claude-plugins-official
+
+# Knowledge work outside engineering
+brand-voice@knowledge-work-plugins
+cowork-plugin-management@knowledge-work-plugins
+design@knowledge-work-plugins
+legal@knowledge-work-plugins
+product-management@knowledge-work-plugins
+productivity@knowledge-work-plugins
+small-business@knowledge-work-plugins
+
+# Financial services
+equity-research@claude-for-financial-services
+gl-reconciler@claude-for-financial-services
+investment-banking@claude-for-financial-services
+kyc-screener@claude-for-financial-services
+model-builder@claude-for-financial-services
+claude-for-msft-365-install@claude-for-financial-services
+
+# Legal
+commercial-legal@claude-for-legal
+law-student@claude-for-legal
+product-legal@claude-for-legal
+
+# Media generation / analysis
+meshy-3d-generation@meshy-3d-agent
+meshy-3d-printing@meshy-3d-agent
+twelvelabs@twelvelabs-plugins

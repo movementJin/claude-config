@@ -10,7 +10,9 @@
 | :--- | :--- |
 | `skills/` | 개인 스킬 → `~/.claude/skills/`로 설치 |
 | `CLAUDE.md` | 전역 지침 → `~/.claude/CLAUDE.md` |
-| `plugins.txt` | 설치할 플러그인 목록 (`이름@마켓플레이스`) |
+| `plugins.txt` | 설치할 플러그인 목록 (`이름@마켓플레이스`). 매 세션 컨텍스트를 줄이려고 꼭 쓰는 것만 둡니다 |
+| `plugins-removed.txt` | **모든 머신에서 제거**할 플러그인 목록. 설치 때 지우고, 남아 있어도 `plugins.txt`에 다시 올리지 않습니다 |
+| `permissions-deny.txt` | 모든 머신의 `~/.claude/settings.json` `permissions.deny`에 넣을 차단 규칙 (아래 참고) |
 | `marketplaces.txt` | 공식이 아닌 마켓플레이스 목록 (`이름 출처`), 자동 관리 |
 | `ccsync.py` | 양방향 동기화 도구 (설치, 자동 push, 삭제) |
 | `hooks/skill-router.py` | 프롬프트 키워드로 추천 스킬을 알려 주는 UserPromptSubmit hook (아래 참고) |
@@ -85,6 +87,12 @@ skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를
 - claude.ai **플러그인 메뉴**로 설치한 플러그인 (공식 마켓플레이스나 이미 등록된 다른 마켓플레이스에 같은 플러그인이 있을 때. 어디에도 없는 플러그인(예: `humanizer`)은 claude.ai 동기화로만 들어옵니다)
 - 기기에서 새로 찾은 플러그인은 `plugins.txt` 맨 끝의 "Added automatically by ccsync" 섹션에 추가됩니다
 
+### 플러그인 줄이기와 차단 규칙
+- 플러그인마다 스킬·에이전트·명령 목록이 **모든 세션**의 컨텍스트를 차지합니다. 2026-12-13에 63개를 22개로 줄였습니다(이 컨테이너 기준 스킬·명령 551개 → 178개).
+- 빼낸 41개는 `plugins-removed.txt`에 있고, 각 머신은 다음 세션 시작 때 자동으로 제거합니다. 다시 쓰려면 그 줄을 `plugins.txt`로 옮기세요.
+- claude.ai 계정의 플러그인 메뉴에서 켠 것(`@synced`로 보이는 것)은 CLI로 지워지지 않습니다. claude.ai 플러그인 설정에서 꺼야 합니다.
+- `permissions-deny.txt`의 규칙(`.env` 읽기, `rm -rf`, `git push --force`)은 모델 판단과 상관없이 Claude Code가 막습니다. 규칙은 추가만 하므로, 줄을 지워도 이미 들어간 머신에서는 풀리지 않습니다. 끄려면 `CLAUDE_CONFIG_NO_DENY=1`.
+
 ### 안전장치
 - **자동으로 삭제하지 않습니다.** 로컬에서 스킬 폴더를 지워도 저장소에는 남고, 다음 세션에 다시 설치됩니다.
   완전히 지우려면 `python3 ccsync.py remove-skill <이름>`을 쓰세요. 플러그인은 `remove-plugin <ID>`입니다.
@@ -130,6 +138,7 @@ cd ~/claude-config && git pull && bash scripts/setup-antigravity.sh install   # 
 
 - `install`은 없는 것만 설치합니다: Claude Code CLI, `agy`(공식 설치 스크립트), 이 저장소의 `install.sh`(플러그인 포함).
 - **Google 로그인은 사람이 해야 합니다.** 스크립트가 안내하면 터미널에서 `agy`를 한 번 실행해 로그인하고 다시 실행하세요.
+- 마지막 단계로 그 PC의 `remoteControlAtStartup`을 켭니다. 그 PC에서 시작한 모든 세션이 휴대폰·웹의 Claude 앱에 나타나 이어 쓸 수 있습니다. 원하지 않으면 `AGY_SETUP_NO_REMOTE_CONTROL=1`.
 - 준비가 끝나면 플러그인의 `doctor.sh`(읽기 전용)까지 돌립니다. 마지막 줄은 `=== 끝: OK ===` 또는 `NEEDS ACTION`이고, 로그는 `~/.claude/logs/setup-antigravity-*.log`에 남습니다.
 - 종료 코드: 0 준비 완료, 1 사람이 할 일이 남음, 2 실행 거부(root, Windows 셸, 잘못된 인자).
 

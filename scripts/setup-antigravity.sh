@@ -20,6 +20,10 @@
 #   5. Checks that `agy` is signed in (`agy models`). Signing in needs a browser
 #      and a person, so the script cannot do it; it tells you to run `agy` once.
 #   6. Runs the plugin's own read-only doctor.sh when everything above is ready.
+#   7. Turns on "remoteControlAtStartup" in ~/.claude/settings.json, so every
+#      Claude Code session started on this PC can be continued from the Claude
+#      phone app or claude.ai/code (Remote Control). Skip with
+#      AGY_SETUP_NO_REMOTE_CONTROL=1. Only this PC's user settings change.
 #
 # Output:
 #   - Every line is also written to ~/.claude/logs/setup-antigravity-<time>.log
@@ -108,7 +112,7 @@ say "mode=${MODE}, repo=${REPO_DIR}"
 # -----------------------------------------------------------------------------
 # Step 1. Platform and user
 # -----------------------------------------------------------------------------
-say "1/6 실행 환경 확인"
+say "1/7 실행 환경 확인"
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
     miss "Windows 셸(Git Bash 등)에서는 지원하지 않습니다. agy 헤드리스 호출이 멈추는 문제가 있습니다."
@@ -152,7 +156,7 @@ fi
 # -----------------------------------------------------------------------------
 # Step 2. Claude Code CLI
 # -----------------------------------------------------------------------------
-say "2/6 Claude Code CLI"
+say "2/7 Claude Code CLI"
 if command -v claude >/dev/null 2>&1; then
   ok "claude $(claude --version 2>/dev/null | head -1 || echo '(버전 확인 실패)')"
 elif [ "${MODE}" = "install" ]; then
@@ -174,7 +178,7 @@ fi
 # -----------------------------------------------------------------------------
 # Step 3. Antigravity CLI (agy)
 # -----------------------------------------------------------------------------
-say "3/6 Antigravity CLI (agy)"
+say "3/7 Antigravity CLI (agy)"
 if command -v agy >/dev/null 2>&1; then
   ok "agy $(agy --version 2>/dev/null | head -1 || echo '(버전 확인 실패)')"
 elif [ "${MODE}" = "install" ]; then
@@ -195,7 +199,7 @@ fi
 # -----------------------------------------------------------------------------
 # Step 4. Plugin (through this repo's install.sh)
 # -----------------------------------------------------------------------------
-say "4/6 Claude Code 플러그인 ${PLUGIN_ID}"
+say "4/7 Claude Code 플러그인 ${PLUGIN_ID}"
 plugin_installed() {
   # `claude plugin list` prints "  > <id>" for every installed plugin.
   command -v claude >/dev/null 2>&1 \
@@ -224,7 +228,7 @@ fi
 # -----------------------------------------------------------------------------
 # Step 5. agy sign-in
 # -----------------------------------------------------------------------------
-say "5/6 agy 로그인 확인 (agy models)"
+say "5/7 agy 로그인 확인 (agy models)"
 AGY_READY=0
 if command -v agy >/dev/null 2>&1; then
   # `agy models` needs a valid sign-in and the network; `timeout` keeps a
@@ -243,7 +247,7 @@ fi
 # -----------------------------------------------------------------------------
 # Step 6. Plugin doctor (read-only)
 # -----------------------------------------------------------------------------
-say "6/6 플러그인 자체 점검 (doctor.sh, 읽기 전용)"
+say "6/7 플러그인 자체 점검 (doctor.sh, 읽기 전용)"
 DOCTOR=""
 if [ -d "${HOME}/.claude/plugins/cache/antigravity-for-claude-code" ]; then
   # Several versions can sit side by side in the cache; take the newest.
@@ -259,6 +263,58 @@ if [ "${AGY_READY}" -eq 1 ] && [ -n "${DOCTOR}" ]; then
   fi
 else
   say "  (agy 로그인과 플러그인 설치가 끝나야 실행합니다. 건너뜀)"
+fi
+
+# -----------------------------------------------------------------------------
+# Step 7. Remote Control at startup (user settings of this PC only)
+# -----------------------------------------------------------------------------
+say "7/7 Remote Control 자동 연결 (remoteControlAtStartup)"
+SETTINGS="${HOME}/.claude/settings.json"
+# Prints "true", "false" or "unset"; "invalid" when settings.json is not JSON.
+rc_state() {
+  python3 - "${SETTINGS}" <<'PY'
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        data = json.load(f)
+except FileNotFoundError:
+    print("unset"); sys.exit(0)
+except ValueError:
+    print("invalid"); sys.exit(0)
+value = data.get("remoteControlAtStartup") if isinstance(data, dict) else None
+print("unset" if value is None else str(bool(value)).lower())
+PY
+}
+RC="$(rc_state)"
+if [ "${AGY_SETUP_NO_REMOTE_CONTROL:-0}" = "1" ]; then
+  say "  (AGY_SETUP_NO_REMOTE_CONTROL=1: 건너뜀, 현재 값=${RC})"
+elif [ "${RC}" = "true" ]; then
+  ok "이미 켜져 있음"
+elif [ "${RC}" = "invalid" ]; then
+  miss "${SETTINGS}가 올바른 JSON이 아니라 건드리지 않았습니다"
+  need "${SETTINGS}의 JSON 오류를 고친 뒤 다시 실행하세요"
+elif [ "${MODE}" = "install" ]; then
+  # Merge the single key; every other setting (hooks, plugins, permissions)
+  # is preserved. Written to a temp file first, then moved into place.
+  python3 - "${SETTINGS}" <<'PY'
+import json, os, sys, tempfile
+path = sys.argv[1]
+try:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+except FileNotFoundError:
+    data = {}
+data["remoteControlAtStartup"] = True
+os.makedirs(os.path.dirname(path), exist_ok=True)
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".settings.", suffix=".tmp")
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    json.dump(data, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+os.replace(tmp, path)
+PY
+  ok "켰습니다 (다음에 시작하는 세션부터 휴대폰·웹 앱에 나타납니다)"
+else
+  miss "꺼져 있음 (현재 값=${RC}, install 단계에서 켭니다)"
 fi
 
 finish

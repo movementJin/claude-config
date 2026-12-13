@@ -12,6 +12,8 @@ personal Claude Code configuration:
     CLAUDE.md           global instructions        -> ~/.claude/CLAUDE.md
     plugins.txt         "plugin@marketplace" list  -> `claude plugin install`
     marketplaces.txt    "<name> <source>" list     -> `claude plugin marketplace add`
+    plugins-removed.txt "plugin@marketplace" list  -> `claude plugin uninstall` everywhere
+    permissions-deny.txt permission rules          -> merged into settings.json permissions.deny
 
 Sub-commands
 ------------
@@ -181,6 +183,17 @@ OUR_MARKERS = (HOOK_MARKER, ROUTER_MARKER, ANSWER_GUARD_HOOK.name, COMMENT_GUARD
 # installed: things a platform drops into ~/.claude by itself (for example
 # the cloud environment's built-in "session-start-hook" skill).
 SYNCIGNORE = REPO / ".syncignore"
+
+# Repo file listing plugin ids that are UNINSTALLED on every machine and never
+# re-added to plugins.txt by auto-sync, even while a machine still has them
+# (used to slim down the plugin set across all machines at once).
+REMOVED_PLUGINS = REPO / "plugins-removed.txt"
+
+# Repo file listing permission rules that install merges into the
+# permissions.deny list of TARGET/settings.json on every machine. Deny rules
+# are enforced by the harness itself, whatever the model decides. Set
+# CLAUDE_CONFIG_NO_DENY=1 to skip this step on a machine.
+PERMISSIONS_DENY = REPO / "permissions-deny.txt"
 
 # Valid skill / plugin / marketplace identifiers (also blocks path tricks).
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -458,6 +471,11 @@ def ignored_names() -> set[str]:
     return set(read_list(SYNCIGNORE))
 
 
+def removed_plugins() -> set[str]:
+    """Valid plugin ids listed in plugins-removed.txt (missing file -> empty)."""
+    return {pid for pid in read_list(REMOVED_PLUGINS) if PLUGIN_ID_RE.match(pid)}
+
+
 def save_state(state: dict) -> None:
     state["repo"] = str(REPO)
     state["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -697,7 +715,10 @@ def detect(state: dict) -> dict:
 
     listed = set(read_list(REPO / "plugins.txt"))
     seen = set(state.get("plugins_known") or [])
-    changes["new_plugins"] = sorted(local_plugins() - listed - seen - excluded)
+    # Removed plugins may linger on a machine until the next install pass
+    # uninstalls them; they must never be pushed back into plugins.txt.
+    changes["new_plugins"] = sorted(local_plugins() - listed - seen - excluded
+                                    - removed_plugins())
     return changes
 
 
@@ -854,8 +875,9 @@ def install_plugins(deadline: float) -> list[str]:
     # sessions). Install them from the marketplace like any other plugin.
     have = installed_plugins()
     ignored = ignored_names()
+    removed = removed_plugins()
     for pid in read_list(REPO / "plugins.txt"):
-        if pid in have or pid in ignored or not PLUGIN_ID_RE.match(pid):
+        if pid in have or pid in ignored or pid in removed or not PLUGIN_ID_RE.match(pid):
             continue
         if time.time() > deadline:
             messages.append(f"시간이 부족해 플러그인 {pid} 설치를 다음 세션으로 미뤘습니다")
@@ -867,6 +889,21 @@ def install_plugins(deadline: float) -> list[str]:
         else:
             messages.append(f"플러그인 {pid} 설치 실패: {err}")
             log(f"plugin install failed: {pid}: {err}")
+
+    # Uninstall every plugin of plugins-removed.txt that this machine still
+    # has (user scope). Only ids that are really installed are touched, so a
+    # normal session start makes no `claude` calls once the cleanup is done.
+    for pid in sorted(removed & have):
+        if time.time() > deadline:
+            messages.append(f"시간이 부족해 플러그인 {pid} 제거를 다음 세션으로 미뤘습니다")
+            continue
+        ok, err = run_claude(["plugin", "uninstall", pid], PLUGIN_TIMEOUT)
+        if ok:
+            messages.append(f"플러그인 {pid} 제거 (plugins-removed.txt, 다음 세션부터 적용)")
+            log(f"plugin uninstalled: {pid}")
+        else:
+            messages.append(f"플러그인 {pid} 제거 실패: {err}")
+            log(f"plugin uninstall failed: {pid}: {err}")
     return messages
 
 
@@ -971,6 +1008,41 @@ def install_hooks() -> None:
         log(f"hooks updated in {path}")
 
 
+def install_permissions() -> None:
+    """Merge the rules of permissions-deny.txt into permissions.deny.
+
+    Only adds rules: deny rules the user wrote by hand (or that an earlier
+    version of the repo listed) are kept, so removing a line from the repo
+    file does NOT lift it on machines that already have it; edit
+    ~/.claude/settings.json there. The file is rewritten only when a rule is
+    actually missing, and an unreadable settings.json is left untouched.
+    """
+    if os.environ.get("CLAUDE_CONFIG_NO_DENY") == "1":
+        return
+    rules = read_list(PERMISSIONS_DENY)
+    if not rules:
+        return
+    path = TARGET / "settings.json"
+    data = read_json(path, None) if path.exists() else {}
+    if not isinstance(data, dict):
+        log("settings.json is not valid JSON; deny rules not installed (file left untouched)")
+        return
+    perms = data.get("permissions")
+    if not isinstance(perms, dict):
+        perms = {}
+    deny = perms.get("deny")
+    if not isinstance(deny, list):
+        deny = []
+    missing = [r for r in rules if r not in deny]
+    if not missing:
+        return
+    perms["deny"] = deny + missing
+    data["permissions"] = perms
+    TARGET.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(path, data)
+    log(f"deny rules added to {path}: {', '.join(missing)}")
+
+
 def do_install(no_plugins: bool, deadline: float) -> list[str]:
     """Repo -> machine. Returns user-facing messages worth showing."""
     messages = []
@@ -1048,10 +1120,13 @@ def do_install(no_plugins: bool, deadline: float) -> list[str]:
     if not no_plugins:
         messages.extend(install_plugins(deadline))
     install_hooks()
+    install_permissions()
 
     state["skills"] = new_state
     state["claude_md"] = md_state
-    state["plugins_known"] = sorted(set(state["plugins_known"]) | set(read_list(REPO / "plugins.txt")))
+    state["plugins_known"] = sorted(set(state["plugins_known"])
+                                    | set(read_list(REPO / "plugins.txt"))
+                                    | removed_plugins())
     state["installed_head"] = head() if is_git_repo() else None
     save_state(state)
 
