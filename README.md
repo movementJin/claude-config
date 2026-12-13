@@ -20,6 +20,7 @@
 | `install.sh` | 설치 진입점. `ccsync.py install`을 실행하고, python3가 없으면 단순 복사 |
 | `sync-from-local.sh` | 수동 동기화 (`ccsync.py sync`와 같음) |
 | `cloud-setup-script.sh` | 클라우드 환경의 **Setup script** 칸에 넣을 내용 |
+| `scripts/setup-antigravity.sh` | 이 PC에서 Antigravity CLI(`agy`) 협업을 쓰도록 점검·설치 (아래 참고) |
 
 ## 자동 동기화 동작
 
@@ -105,6 +106,42 @@ skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를
 | 클라우드 세션 | 세션을 만들 때 **이 저장소를 함께 선택**하면 push 가능. 선택하지 않으면 그 세션에서 설치한 것은 push되지 않음 |
 
 push할 수 없으면 commit만 해 두고 한 번 알려 준 뒤, 30분 간격으로 다시 시도합니다.
+
+## Antigravity(agy) 협업
+
+Claude Code가 Antigravity CLI(`agy`, Gemini)에 일을 맡기고 결과를 검증하는 구성입니다.
+커뮤니티 플러그인 [`antigravity@antigravity-for-claude-code`](https://github.com/yuting0624/antigravity-for-claude-code)를 씁니다.
+
+| 구성 요소 | 위치 |
+| :--- | :--- |
+| 플러그인과 마켓플레이스 | `plugins.txt`, `marketplaces.txt` (모든 머신에 설치됨) |
+| 위임 기준, 검증, 인계 문서 기록 규칙 | `CLAUDE.md`의 "Antigravity(agy) 협업" 절 |
+| 스킬 추천 ("안티그라비티", "agy" 키워드) | `hooks/skill-router.py` |
+| PC 준비 | `scripts/setup-antigravity.sh` |
+
+### 새 PC 준비 (PC마다 한 번)
+Windows는 **WSL(Ubuntu) 터미널**에서 실행합니다. Git Bash 같은 Windows 셸은 `agy` 헤드리스 호출이 멈추는 문제가 있어 스크립트가 거부합니다.
+`sudo` 없이 평소 계정으로 실행합니다.
+
+```bash
+cd ~/claude-config && git pull && bash scripts/setup-antigravity.sh           # 점검만 (아무것도 바꾸지 않음)
+cd ~/claude-config && git pull && bash scripts/setup-antigravity.sh install   # 없는 것 설치
+```
+
+- `install`은 없는 것만 설치합니다: Claude Code CLI, `agy`(공식 설치 스크립트), 이 저장소의 `install.sh`(플러그인 포함).
+- **Google 로그인은 사람이 해야 합니다.** 스크립트가 안내하면 터미널에서 `agy`를 한 번 실행해 로그인하고 다시 실행하세요.
+- 준비가 끝나면 플러그인의 `doctor.sh`(읽기 전용)까지 돌립니다. 마지막 줄은 `=== 끝: OK ===` 또는 `NEEDS ACTION`이고, 로그는 `~/.claude/logs/setup-antigravity-*.log`에 남습니다.
+- 종료 코드: 0 준비 완료, 1 사람이 할 일이 남음, 2 실행 거부(root, Windows 셸, 잘못된 인자).
+
+### 쓰는 곳
+- **되는 곳**: 그 PC의 Claude Code(터미널, 데스크톱 앱 로컬 세션). Windows에서는 WSL 안의 `claude`로 쓰고, 휴대폰·다른 PC에서는 Remote Control로 그 세션을 이어 씁니다.
+- **안 되는 곳**: 클라우드 세션. 플러그인은 설치되지만 `agy` 로그인이 없으므로 `CLAUDE.md` 규칙에 따라 위임하지 않습니다. 시작할 때 "agy not on PATH" 경고가 한 줄 나오는 것은 정상입니다.
+- 다른 PC에서 이어 갈 때는 git push/pull과 프로젝트의 인계 문서를 씁니다. `agy` 대화 기록과 백그라운드 작업은 그 PC에만 남습니다.
+
+### 끄기
+- 세션마다 주입되는 위임 정책: `/plugin configure antigravity@antigravity-for-claude-code`에서 `coding_policy`를 `off`
+- 프롬프트별 위임 권유: 같은 곳에서 `delegation_nudge`를 `off`
+- 플러그인 전체: `python3 ccsync.py remove-plugin antigravity@antigravity-for-claude-code`
 
 ## 사용법
 

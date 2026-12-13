@@ -47,6 +47,16 @@
 
 - 웹 검색, 스크래핑, Alexandria 제공자 데이터, 개발자 리서치, 논문 리서치 등 외부 데이터 및 리서치 작업을 할 때, 도구가 사용 가능하고 적합하다면 기본적으로 Firecrawl을 사용한다.
 
+## Antigravity(agy) 협업
+
+- `antigravity@antigravity-for-claude-code` 플러그인으로 Antigravity CLI(`agy`, Gemini)에 작업을 맡길 수 있다. `agy`가 PATH에 없거나 로그인되지 않은 환경(클라우드 세션 등)에서는 위임하지 않고 직접 한다.
+- 맡기는 일: 많은 파일 읽기·요약, 정해진 형식의 반복 변환, 테스트 초안, 1차 리뷰, 다른 모델의 교차 검토. 직접 하는 일: 설계, 판단, 최종 검증, 커밋, 사용자 보고. 몇 분이면 끝나는 작은 작업은 맡기지 않는다.
+- 외부 리서치는 Firecrawl 우선 규칙을 따르고, 교차 확인이 필요할 때만 `/antigravity:research`를 쓴다.
+- 결과는 항상 직접 검증한다(diff 확인, 테스트 재실행). 파일을 고치는 위임(`--yolo`, `/antigravity:handoff`)은 작업 브랜치나 worktree에서만 하고, 기본 브랜치에는 검증 후 Claude가 커밋한다.
+- 위임한 작업은 그 프로젝트의 진행·인계 문서(프로젝트 지침이 정한 곳, 예: `PROGRESS.md`, `docs/status/`)에 남긴다. 적을 것: 맡긴 작업, 모델(tier), 결과 요약, 검증 방법과 결과, 남은 문제. 문서 위치가 정해져 있지 않으면 최종 보고에만 적는다.
+- 최종 보고의 "사용한 모델" 줄에 agy 위임 내역도 적는다. 예: `agy flash: testdata CSV 구조 요약`.
+- 새 PC 준비: claude-config의 `scripts/setup-antigravity.sh`(점검) → `install`(설치). Windows는 WSL 안에서 실행한다.
+
 ## 스킬 자동 라우팅
 
 - 작업에 맞는 스킬을 적용할 때는 응답 첫머리에 적용 스킬을 알린다. 예: `💡 **[code-review]** 및 **[cpp-coding-standards]** 스킬을 적용하여 분석을 진행합니다.`
@@ -77,6 +87,7 @@
 | 프롬프트 작성·튜닝 | `prompt-master` |
 | 새 스킬 작성 | `skill-creator`, `writing-skills` |
 | Claude API·MCP·플러그인·Agent SDK 개발 | `claude-api`, `mcp-builder`, `mcp-server-dev:build-mcp-server`, `plugin-dev:create-plugin`, `agent-sdk-dev:new-sdk-app` |
+| Antigravity(Gemini)에 작업 위임·교차 검토 | `antigravity:antigravity` |
 | 데이터 분석·차트·시각화 | `dataviz`, `data:analyze` |
 | Claude Code 설정·hook | `update-config` |
 | 메모리·교훈 기록 | `remember` |

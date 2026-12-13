@@ -85,6 +85,12 @@ twelvelabs@twelvelabs-plugins
 # "humanizer" (claude.ai plugin directory only); it reaches every machine
 # signed in to the account through claude.ai sync, not through this list.
 
+# Antigravity CLI (agy, Gemini) as a collaborating sub-agent. Community plugin
+# (yuting0624/antigravity-for-claude-code, not affiliated with Google/Anthropic).
+# It only delegates where `agy` is installed and signed in; see
+# scripts/setup-antigravity.sh and the "Antigravity" section of README.md.
+antigravity@antigravity-for-claude-code
+
 # --- Added automatically by ccsync from a device ---
 clangd-lsp@claude-plugins-official
 code-review@claude-plugins-official

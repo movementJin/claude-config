@@ -4,3 +4,4 @@ claude-for-legal anthropics/claude-for-legal
 cognee topoteretes/cognee-integrations
 meshy-3d-agent meshy-dev/meshy-3d-agent
 twelvelabs-plugins twelvelabs-io/twelve-labs-claude-code-plugin
+antigravity-for-claude-code yuting0624/antigravity-for-claude-code
