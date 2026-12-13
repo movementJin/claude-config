@@ -69,6 +69,9 @@ RULE_FILE_NAMES = {
     "CLAUDE.MD", "CLAUDE.LOCAL.MD", "AGENTS.MD", "GEMINI.MD", "SKILL.MD",
     "README.MD", "CHANGELOG.MD", "CONTRIBUTING.MD", "LICENSE.MD",
     "SECURITY.MD", "CODE_OF_CONDUCT.MD",
+    # Progress / hand-over logs whose location a project's own instructions
+    # fix (CLAUDE.md asks delegated work to be logged there).
+    "PROGRESS.MD",
 }
 
 # Path components that mark rule/config trees (skills, commands, agents,
