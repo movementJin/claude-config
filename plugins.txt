@@ -63,3 +63,6 @@ slack@claude-plugins-official
 # signed in to the account through claude.ai sync, not through this list.
 
 # --- Added automatically by ccsync from a device ---
+auth0@knowledge-work-plugins
+pixeltable@knowledge-work-plugins
+unity@knowledge-work-plugins
