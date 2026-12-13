@@ -18,6 +18,7 @@
 | `hooks/skill-router.py` | 프롬프트 키워드로 추천 스킬을 알려 주는 UserPromptSubmit hook (아래 참고) |
 | `hooks/answer-guard.py` | 최종 답변이 `CLAUDE.md` 규칙을 지켰는지 검사하는 Stop hook (아래 참고) |
 | `hooks/comment-guard.py` | 새로 쓴 코드 주석의 한글을 찾는 PostToolUse hook (아래 참고) |
+| `hooks/docs-guard.py` | 작업 산출물 md를 프로젝트의 `ai-docs/` 한 곳에 모으는 SessionStart·PostToolUse hook (아래 참고) |
 | `check-skill-routes.py` | `CLAUDE.md` 매핑 표와 skill-router 규칙이 일치하고 모두 설치돼 있는지 점검 |
 | `install.sh` | 설치 진입점. `ccsync.py install`을 실행하고, python3가 없으면 단순 복사 |
 | `sync-from-local.sh` | 수동 동기화 (`ccsync.py sync`와 같음) |
@@ -26,7 +27,7 @@
 
 ## 자동 동기화 동작
 
-`install.sh`를 한 번 실행하면 그 머신의 `~/.claude/settings.json`에 hook 다섯 개가 등록됩니다.
+`install.sh`를 한 번 실행하면 그 머신의 `~/.claude/settings.json`에 hook 일곱 개가 등록됩니다.
 이미 설치된 머신은 다음 세션 시작(SessionStart 동기화) 때 새 hook이 자동으로 추가됩니다.
 
 | 시점 | 하는 일 |
@@ -36,6 +37,8 @@
 | **응답이 끝날 때마다** (Stop) | `hooks/answer-guard.py`가 최종 답변의 한국어 여부·"사용한 스킬" 줄·💡 알림을 검사하고, 어기면 다시 쓰게 함 |
 | **프롬프트를 보낼 때마다** (UserPromptSubmit) | `hooks/skill-router.py`가 프롬프트 키워드로 작업 의도를 찾아 추천 스킬을 Claude 문맥에 넣음 |
 | **파일을 고칠 때마다** (PostToolUse: Edit·Write·MultiEdit) | `hooks/comment-guard.py`가 새로 쓴 코드 주석에 한글이 있으면 영문으로 고치라고 알림 |
+| **세션 시작** (SessionStart) | `hooks/docs-guard.py`가 프로젝트 루트에 `ai-docs/` 폴더를 만들고 경로를 Claude 문맥에 알림 |
+| **새 파일을 만들 때마다** (PostToolUse: Write) | `hooks/docs-guard.py`가 `ai-docs/` 밖에 새로 만든 작업 산출물 md를 옮기라고 알림 |
 
 ### 스킬 자동 추천 (skill-router)
 `CLAUDE.md`의 "의도별 기본 매핑" 지침은 Claude가 스스로 판단해 따르므로 빠질 수 있습니다.
@@ -78,7 +81,20 @@ skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를
 - 편집을 되돌리지는 않고, 해당 주석을 Claude에게 알려 바로 고치게 합니다.
 - 끄려면 환경변수 `CLAUDE_COMMENT_GUARD=0`.
 
-두 hook 모두 내부 오류가 나면 exit 0으로 조용히 통과하므로 세션을 막지 않습니다.
+**docs-guard (SessionStart, PostToolUse: Write)** — 계획·설계·리뷰·분석·보고·메모 같은 작업 산출물 md를 프로젝트마다 한 폴더에 모읍니다. 규칙은 `CLAUDE.md`의 "작업 산출물 문서 관리"에 있습니다.
+
+- **세션 시작**: 프로젝트 루트(git 최상위 폴더, 아니면 작업 폴더)에 `ai-docs/plans·specs·reviews·analysis·reports·notes`를 만듭니다.
+  - 빈 폴더만 만들기 때문에 git 작업 트리는 바뀌지 않습니다.
+  - 루트가 `/`, 홈 폴더, `~/.claude` 안이면 만들지 않습니다.
+- **새 md 파일 생성**: `ai-docs/` 밖에 새로 만든 md가 있으면 옮기라고 알립니다. 다음 경우는 알리지 않습니다.
+  - 덮어쓰기
+  - 프로젝트 밖의 파일(scratchpad, `/tmp` 등)
+  - `CLAUDE.md`·`SKILL.md`·`README.md`·`CHANGELOG.md` 같은 규칙 파일과 표준 문서
+  - `skills/`·`commands/`·`agents/`·`.claude/`·`.github/` 아래 파일
+- 편집을 되돌리지는 않습니다. 사용자가 직접 지정한 위치나 프로젝트 자체 문서라면 Claude가 그대로 둡니다.
+- 끄려면 환경변수 `CLAUDE_DOCS_GUARD=0`. 폴더 이름을 바꾸려면 `CLAUDE_AI_DOCS_DIR=이름`.
+
+세 hook 모두 내부 오류가 나면 exit 0으로 조용히 통과하므로 세션을 막지 않습니다.
 
 자동으로 push되는 것:
 - `~/.claude/skills/`에 새로 추가하거나 수정한 스킬

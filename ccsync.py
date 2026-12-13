@@ -176,8 +176,14 @@ ANSWER_GUARD_HOOK = Path("hooks") / "answer-guard.py"
 COMMENT_GUARD_HOOK = Path("hooks") / "comment-guard.py"
 # Tools whose results comment-guard inspects (PostToolUse matcher).
 COMMENT_GUARD_MATCHER = "Edit|Write|MultiEdit"
+# docs-guard.py serves two events: SessionStart (creates the per-project
+# ai-docs/ folder and announces it) and PostToolUse for Write (flags a new
+# work-product .md created outside that folder).
+DOCS_GUARD_HOOK = Path("hooks") / "docs-guard.py"
+DOCS_GUARD_MATCHER = "Write"
 # Every marker that identifies a hook group written by this tool.
-OUR_MARKERS = (HOOK_MARKER, ROUTER_MARKER, ANSWER_GUARD_HOOK.name, COMMENT_GUARD_HOOK.name)
+OUR_MARKERS = (HOOK_MARKER, ROUTER_MARKER, ANSWER_GUARD_HOOK.name, COMMENT_GUARD_HOOK.name,
+               DOCS_GUARD_HOOK.name)
 
 # Repo file listing skill names / plugin ids that are never pushed nor
 # installed: things a platform drops into ~/.claude by itself (for example
@@ -918,6 +924,8 @@ def install_hooks() -> None:
                                 against CLAUDE.md), only when the file exists
       * PostToolUse          -> hooks/comment-guard.py for Edit|Write|MultiEdit
                                 (Korean code comments), only when it exists
+      * SessionStart and     -> hooks/docs-guard.py (per-project ai-docs/
+        PostToolUse (Write)     folder for work-product docs), only when it exists
 
     Existing settings and other hooks are preserved; only entries whose command
     contains one of OUR_MARKERS are replaced. Set CLAUDE_CONFIG_NO_HOOKS=1 to
@@ -953,6 +961,7 @@ def install_hooks() -> None:
     router = REPO / ROUTER_HOOK
     answer_guard = REPO / ANSWER_GUARD_HOOK
     comment_guard = REPO / COMMENT_GUARD_HOOK
+    docs_guard = REPO / DOCS_GUARD_HOOK
 
     def command(sub: str) -> str:
         # Guard against the repo having moved/been deleted: then do nothing.
@@ -991,6 +1000,14 @@ def install_hooks() -> None:
             # Scans only the text the tool just wrote: pure CPU work.
             post.append({"matcher": COMMENT_GUARD_MATCHER, "hooks": [{
                 "type": "command", "command": script_command(comment_guard), "timeout": 10}]})
+        if docs_guard.is_file():
+            # SessionStart: mkdir plus one `git rev-parse`, well under a
+            # second. PostToolUse: path checks only. On timeout nothing is
+            # blocked; the session or tool result simply goes through.
+            start.append({"matcher": "startup|resume", "hooks": [{
+                "type": "command", "command": script_command(docs_guard), "timeout": 15}]})
+            post.append({"matcher": DOCS_GUARD_MATCHER, "hooks": [{
+                "type": "command", "command": script_command(docs_guard), "timeout": 10}]})
     for event, entries in (("SessionStart", start), ("Stop", stop),
                            ("UserPromptSubmit", prompt), ("PostToolUse", post)):
         if entries:
