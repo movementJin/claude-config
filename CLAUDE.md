@@ -42,6 +42,7 @@
 - **제외 대상**(원래 위치에 둔다)
   - 규칙 파일: `CLAUDE.md`, `AGENTS.md`, `SKILL.md`, 스킬·명령·에이전트 정의
   - 프로젝트 자체 문서: `README.md`, `CHANGELOG.md`, 사용자가 요청한 매뉴얼·가이드
+  - 프로젝트 지침이 위치를 정한 진행·인계 문서(예: `PROGRESS.md`, `docs/status/`)
   - 사용자가 위치를 직접 지정한 파일
 - 새 md 파일을 `ai-docs/` 밖에 만들면 `docs-guard` hook(PostToolUse)이 `[docs-guard]`로 알린다. 작업 산출물이면 옮기고, 제외 대상이면 그대로 둔다.
 - `ai-docs/`는 프로젝트의 다른 파일처럼 커밋한다. 저장소에 올리지 않기로 한 프로젝트는 `.gitignore`에 `ai-docs/`를 추가한다.
