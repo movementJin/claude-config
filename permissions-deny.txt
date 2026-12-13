@@ -1,0 +1,24 @@
+# Permission rules that ccsync.py merges into permissions.deny of
+# ~/.claude/settings.json on every machine (install / session start).
+# Deny rules are enforced by Claude Code itself, before any model judgement,
+# so they back up the safety rules of CLAUDE.md and ai_workspace/AGENTS.md:
+# no secrets read into the conversation, no recursive force delete, and no
+# history rewrite of a remote branch without the user doing it themselves.
+#
+# Only adds rules: deleting a line here does NOT lift it on machines that
+# already have it (edit ~/.claude/settings.json there). Skip on a machine with
+# CLAUDE_CONFIG_NO_DENY=1.
+# Syntax: https://code.claude.com/docs/en/permissions ("Tool(specifier)").
+
+# Secrets: .env files anywhere in a project (.env.example is denied too;
+# read it with the user's approval through other means if needed).
+Read(**/.env)
+Read(**/.env.*)
+
+# Recursive force delete
+Bash(rm -rf *)
+Bash(rm -fr *)
+
+# Remote history rewrite
+Bash(git push --force *)
+Bash(git push -f *)

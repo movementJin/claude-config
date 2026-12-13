@@ -10,20 +10,24 @@
 | :--- | :--- |
 | `skills/` | 개인 스킬 → `~/.claude/skills/`로 설치 |
 | `CLAUDE.md` | 전역 지침 → `~/.claude/CLAUDE.md` |
-| `plugins.txt` | 설치할 플러그인 목록 (`이름@마켓플레이스`) |
+| `plugins.txt` | 설치할 플러그인 목록 (`이름@마켓플레이스`). 매 세션 컨텍스트를 줄이려고 꼭 쓰는 것만 둡니다 |
+| `plugins-removed.txt` | **모든 머신에서 제거**할 플러그인 목록. 설치 때 지우고, 남아 있어도 `plugins.txt`에 다시 올리지 않습니다 |
+| `permissions-deny.txt` | 모든 머신의 `~/.claude/settings.json` `permissions.deny`에 넣을 차단 규칙 (아래 참고) |
 | `marketplaces.txt` | 공식이 아닌 마켓플레이스 목록 (`이름 출처`), 자동 관리 |
 | `ccsync.py` | 양방향 동기화 도구 (설치, 자동 push, 삭제) |
 | `hooks/skill-router.py` | 프롬프트 키워드로 추천 스킬을 알려 주는 UserPromptSubmit hook (아래 참고) |
 | `hooks/answer-guard.py` | 최종 답변이 `CLAUDE.md` 규칙을 지켰는지 검사하는 Stop hook (아래 참고) |
 | `hooks/comment-guard.py` | 새로 쓴 코드 주석의 한글을 찾는 PostToolUse hook (아래 참고) |
+| `hooks/docs-guard.py` | 작업 산출물 md를 프로젝트의 `ai-docs/` 한 곳에 모으는 SessionStart·PostToolUse hook (아래 참고) |
 | `check-skill-routes.py` | `CLAUDE.md` 매핑 표와 skill-router 규칙이 일치하고 모두 설치돼 있는지 점검 |
 | `install.sh` | 설치 진입점. `ccsync.py install`을 실행하고, python3가 없으면 단순 복사 |
 | `sync-from-local.sh` | 수동 동기화 (`ccsync.py sync`와 같음) |
 | `cloud-setup-script.sh` | 클라우드 환경의 **Setup script** 칸에 넣을 내용 |
+| `scripts/setup-antigravity.sh` | 이 PC에서 Antigravity CLI(`agy`) 협업을 쓰도록 점검·설치 (아래 참고) |
 
 ## 자동 동기화 동작
 
-`install.sh`를 한 번 실행하면 그 머신의 `~/.claude/settings.json`에 hook 다섯 개가 등록됩니다.
+`install.sh`를 한 번 실행하면 그 머신의 `~/.claude/settings.json`에 hook 일곱 개가 등록됩니다.
 이미 설치된 머신은 다음 세션 시작(SessionStart 동기화) 때 새 hook이 자동으로 추가됩니다.
 
 | 시점 | 하는 일 |
@@ -33,6 +37,8 @@
 | **응답이 끝날 때마다** (Stop) | `hooks/answer-guard.py`가 최종 답변의 한국어 여부·"사용한 스킬" 줄·💡 알림을 검사하고, 어기면 다시 쓰게 함 |
 | **프롬프트를 보낼 때마다** (UserPromptSubmit) | `hooks/skill-router.py`가 프롬프트 키워드로 작업 의도를 찾아 추천 스킬을 Claude 문맥에 넣음 |
 | **파일을 고칠 때마다** (PostToolUse: Edit·Write·MultiEdit) | `hooks/comment-guard.py`가 새로 쓴 코드 주석에 한글이 있으면 영문으로 고치라고 알림 |
+| **세션 시작** (SessionStart) | `hooks/docs-guard.py`가 프로젝트 루트에 `ai-docs/` 폴더를 만들고 경로를 Claude 문맥에 알림 |
+| **새 파일을 만들 때마다** (PostToolUse: Write) | `hooks/docs-guard.py`가 `ai-docs/` 밖에 새로 만든 작업 산출물 md를 옮기라고 알림 |
 
 ### 스킬 자동 추천 (skill-router)
 `CLAUDE.md`의 "의도별 기본 매핑" 지침은 Claude가 스스로 판단해 따르므로 빠질 수 있습니다.
@@ -75,7 +81,20 @@ skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를
 - 편집을 되돌리지는 않고, 해당 주석을 Claude에게 알려 바로 고치게 합니다.
 - 끄려면 환경변수 `CLAUDE_COMMENT_GUARD=0`.
 
-두 hook 모두 내부 오류가 나면 exit 0으로 조용히 통과하므로 세션을 막지 않습니다.
+**docs-guard (SessionStart, PostToolUse: Write)** — 계획·설계·리뷰·분석·보고·메모 같은 작업 산출물 md를 프로젝트마다 한 폴더에 모읍니다. 규칙은 `CLAUDE.md`의 "작업 산출물 문서 관리"에 있습니다.
+
+- **세션 시작**: 프로젝트 루트(git 최상위 폴더, 아니면 작업 폴더)에 `ai-docs/plans·specs·reviews·analysis·reports·notes`를 만듭니다.
+  - 빈 폴더만 만들기 때문에 git 작업 트리는 바뀌지 않습니다.
+  - 루트가 `/`, 홈 폴더, `~/.claude` 안이면 만들지 않습니다.
+- **새 md 파일 생성**: `ai-docs/` 밖에 새로 만든 md가 있으면 옮기라고 알립니다. 다음 경우는 알리지 않습니다.
+  - 덮어쓰기
+  - 프로젝트 밖의 파일(scratchpad, `/tmp` 등)
+  - `CLAUDE.md`·`SKILL.md`·`README.md`·`CHANGELOG.md` 같은 규칙 파일과 표준 문서
+  - `skills/`·`commands/`·`agents/`·`.claude/`·`.github/` 아래 파일
+- 편집을 되돌리지는 않습니다. 사용자가 직접 지정한 위치나 프로젝트 자체 문서라면 Claude가 그대로 둡니다.
+- 끄려면 환경변수 `CLAUDE_DOCS_GUARD=0`. 폴더 이름을 바꾸려면 `CLAUDE_AI_DOCS_DIR=이름`.
+
+세 hook 모두 내부 오류가 나면 exit 0으로 조용히 통과하므로 세션을 막지 않습니다.
 
 자동으로 push되는 것:
 - `~/.claude/skills/`에 새로 추가하거나 수정한 스킬
@@ -83,6 +102,12 @@ skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를
 - `claude plugin install`(또는 `/plugin`)로 user 범위에 설치한 플러그인과 그 마켓플레이스
 - claude.ai **플러그인 메뉴**로 설치한 플러그인 (공식 마켓플레이스나 이미 등록된 다른 마켓플레이스에 같은 플러그인이 있을 때. 어디에도 없는 플러그인(예: `humanizer`)은 claude.ai 동기화로만 들어옵니다)
 - 기기에서 새로 찾은 플러그인은 `plugins.txt` 맨 끝의 "Added automatically by ccsync" 섹션에 추가됩니다
+
+### 플러그인 줄이기와 차단 규칙
+- 플러그인마다 스킬·에이전트·명령 목록이 **모든 세션**의 컨텍스트를 차지합니다. 2026-12-13에 63개를 22개로 줄였고, 요청으로 8개를 되살려 지금은 30개입니다.
+- 빼낸 33개는 `plugins-removed.txt`에 있고, 각 머신은 다음 세션 시작 때 자동으로 제거합니다. 다시 쓰려면 그 줄을 `plugins.txt`로 옮기세요.
+- claude.ai 계정의 플러그인 메뉴에서 켠 것(`@synced`로 보이는 것)은 CLI로 지워지지 않습니다. claude.ai 플러그인 설정에서 꺼야 합니다.
+- `permissions-deny.txt`의 규칙(`.env` 읽기, `rm -rf`, `git push --force`)은 모델 판단과 상관없이 Claude Code가 막습니다. 규칙은 추가만 하므로, 줄을 지워도 이미 들어간 머신에서는 풀리지 않습니다. 끄려면 `CLAUDE_CONFIG_NO_DENY=1`.
 
 ### 안전장치
 - **자동으로 삭제하지 않습니다.** 로컬에서 스킬 폴더를 지워도 저장소에는 남고, 다음 세션에 다시 설치됩니다.
@@ -105,6 +130,43 @@ skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를
 | 클라우드 세션 | 세션을 만들 때 **이 저장소를 함께 선택**하면 push 가능. 선택하지 않으면 그 세션에서 설치한 것은 push되지 않음 |
 
 push할 수 없으면 commit만 해 두고 한 번 알려 준 뒤, 30분 간격으로 다시 시도합니다.
+
+## Antigravity(agy) 협업
+
+Claude Code가 Antigravity CLI(`agy`, Gemini)에 일을 맡기고 결과를 검증하는 구성입니다.
+커뮤니티 플러그인 [`antigravity@antigravity-for-claude-code`](https://github.com/yuting0624/antigravity-for-claude-code)를 씁니다.
+
+| 구성 요소 | 위치 |
+| :--- | :--- |
+| 플러그인과 마켓플레이스 | `plugins.txt`, `marketplaces.txt` (모든 머신에 설치됨) |
+| 위임 기준, 검증, 인계 문서 기록 규칙 | `CLAUDE.md`의 "Antigravity(agy) 협업" 절 |
+| 스킬 추천 ("안티그라비티", "agy" 키워드) | `hooks/skill-router.py` |
+| PC 준비 | `scripts/setup-antigravity.sh` |
+
+### 새 PC 준비 (PC마다 한 번)
+Windows는 **WSL(Ubuntu) 터미널**에서 실행합니다. Git Bash 같은 Windows 셸은 `agy` 헤드리스 호출이 멈추는 문제가 있어 스크립트가 거부합니다.
+`sudo` 없이 평소 계정으로 실행합니다.
+
+```bash
+cd ~/claude-config && git pull && bash scripts/setup-antigravity.sh           # 점검만 (아무것도 바꾸지 않음)
+cd ~/claude-config && git pull && bash scripts/setup-antigravity.sh install   # 없는 것 설치
+```
+
+- `install`은 없는 것만 설치합니다: Claude Code CLI, `agy`(공식 설치 스크립트), 이 저장소의 `install.sh`(플러그인 포함).
+- **Google 로그인은 사람이 해야 합니다.** 스크립트가 안내하면 터미널에서 `agy`를 한 번 실행해 로그인하고 다시 실행하세요.
+- 마지막 단계로 그 PC의 `remoteControlAtStartup`을 켭니다. 그 PC에서 시작한 모든 세션이 휴대폰·웹의 Claude 앱에 나타나 이어 쓸 수 있습니다. 원하지 않으면 `AGY_SETUP_NO_REMOTE_CONTROL=1`.
+- 준비가 끝나면 플러그인의 `doctor.sh`(읽기 전용)까지 돌립니다. 마지막 줄은 `=== 끝: OK ===` 또는 `NEEDS ACTION`이고, 로그는 `~/.claude/logs/setup-antigravity-*.log`에 남습니다.
+- 종료 코드: 0 준비 완료, 1 사람이 할 일이 남음, 2 실행 거부(root, Windows 셸, 잘못된 인자).
+
+### 쓰는 곳
+- **되는 곳**: 그 PC의 Claude Code(터미널, 데스크톱 앱 로컬 세션). Windows에서는 WSL 안의 `claude`로 쓰고, 휴대폰·다른 PC에서는 Remote Control로 그 세션을 이어 씁니다.
+- **안 되는 곳**: 클라우드 세션. 플러그인은 설치되지만 `agy` 로그인이 없으므로 `CLAUDE.md` 규칙에 따라 위임하지 않습니다. 시작할 때 "agy not on PATH" 경고가 한 줄 나오는 것은 정상입니다.
+- 다른 PC에서 이어 갈 때는 git push/pull과 프로젝트의 인계 문서를 씁니다. `agy` 대화 기록과 백그라운드 작업은 그 PC에만 남습니다.
+
+### 끄기
+- 세션마다 주입되는 위임 정책: `/plugin configure antigravity@antigravity-for-claude-code`에서 `coding_policy`를 `off`
+- 프롬프트별 위임 권유: 같은 곳에서 `delegation_nudge`를 `off`
+- 플러그인 전체: `python3 ccsync.py remove-plugin antigravity@antigravity-for-claude-code`
 
 ## 사용법
 

@@ -210,6 +210,14 @@ RULES: list[tuple[str, list[str], list[str]]] = [
          "plugin-dev:create-plugin", "agent-sdk-dev:new-sdk-app"],
     ),
     (
+        # Delegating work to the Antigravity CLI (agy / Gemini) through the
+        # antigravity@antigravity-for-claude-code plugin. Only the tool names
+        # are matched; a bare "gemini" would also fire on unrelated questions.
+        "Antigravity(Gemini)에 작업 위임·교차 검토",
+        [r"안티\s*그라비티", r"antigravity", r"\bagy\b"],
+        ["antigravity:antigravity"],
+    ),
+    (
         "데이터 분석·차트·시각화",
         [r"차트", r"그래프", r"시각화", r"대시보드", r"\bchart", r"\bgraph\b",
          r"\bplot", r"visuali[sz]", r"dashboard"],

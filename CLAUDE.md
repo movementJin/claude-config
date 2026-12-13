@@ -21,6 +21,31 @@
 
 - 생성하거나 수정하는 코드에는 매우 상세한 주석을 넣고, 주석은 모두 영문으로 작성한다.
 
+## 작업 산출물 문서 관리
+
+- 세션이나 프로젝트에서 만드는 결과물 md 파일(계획, 설계, 검토·리뷰 결과, 분석, 보고, 메모)은 프로젝트 루트의 `ai-docs/` 폴더 한 곳에서 관리한다.
+  - 프로젝트 루트는 git 저장소면 최상위 폴더, 아니면 작업 폴더다.
+- 세션을 시작하거나 새 프로젝트를 만들면 먼저 `ai-docs/`와 아래 하위 폴더가 있는지 확인하고, 없으면 만든 뒤 작업을 시작한다. `docs-guard` hook(SessionStart)이 자동으로 만들고 경로를 `[docs-guard]` 문맥으로 알려 준다.
+
+| 하위 폴더 | 넣는 문서 |
+| :--- | :--- |
+| `plans/` | 구현 계획, 작업 계획 |
+| `specs/` | 설계, 브레인스토밍 결과, 요구사항 정리 |
+| `reviews/` | 코드 리뷰, 문서 검토, 보안 점검 결과 |
+| `analysis/` | 코드베이스 분석, 원인 분석, 조사 결과 |
+| `reports/` | 작업 완료 보고, 테스트 결과 보고 |
+| `notes/` | 회의·작업 메모, 기타 |
+
+- 파일 이름은 `YYYY-MM-DD-주제.md`로 한다(예: `plans/2026-12-13-esm-handler.md`). 같은 주제를 고치면 새 파일을 만들지 않고 기존 파일을 갱신한다.
+- 문서를 추가하거나 상태가 바뀌면 `ai-docs/INDEX.md`에 날짜, 분류, 제목, 상태(진행 중·완료·폐기) 한 줄을 갱신한다.
+- 스킬이 다른 기본 저장 위치(예: `docs/superpowers/plans/`, `docs/superpowers/specs/`)를 제시해도 이 규칙이 우선한다. 서브에이전트에 문서 작성을 맡길 때도 저장 경로를 `ai-docs/` 아래로 지정한다.
+- **제외 대상**(원래 위치에 둔다)
+  - 규칙 파일: `CLAUDE.md`, `AGENTS.md`, `SKILL.md`, 스킬·명령·에이전트 정의
+  - 프로젝트 자체 문서: `README.md`, `CHANGELOG.md`, 사용자가 요청한 매뉴얼·가이드
+  - 사용자가 위치를 직접 지정한 파일
+- 새 md 파일을 `ai-docs/` 밖에 만들면 `docs-guard` hook(PostToolUse)이 `[docs-guard]`로 알린다. 작업 산출물이면 옮기고, 제외 대상이면 그대로 둔다.
+- `ai-docs/`는 프로젝트의 다른 파일처럼 커밋한다. 저장소에 올리지 않기로 한 프로젝트는 `.gitignore`에 `ai-docs/`를 추가한다.
+
 ## 모델 배분
 
 - 기본 모델은 Opus이고, Haiku는 쓰지 않는다.
@@ -36,6 +61,7 @@
 - 되돌리기 어려운 작업(브랜치·태그 삭제, DB 변경, 히스토리 재작성)은 실행 전에 반드시 사용자에게 확인받는다.
 - 개인 정보: 실제 위치·주소, 사진 메타데이터, 비밀번호·키 같은 민감한 값은 답변, 커밋, 문서에 그대로 적지 않는다.
 - 완료 기준: 코드를 바꾸면 테스트를 돌리고 결과를 보고에 적는다.
+- 지침·사양·인계 문서와 실제 코드가 다르면 코드를 기준으로 판단하고, 어긋난 곳을 보고에 적는다. 문서 쪽을 고칠지는 사용자에게 묻는다.
 
 ## 사용자가 직접 실행할 명령
 
@@ -46,6 +72,16 @@
 ## 외부 데이터·리서치
 
 - 웹 검색, 스크래핑, Alexandria 제공자 데이터, 개발자 리서치, 논문 리서치 등 외부 데이터 및 리서치 작업을 할 때, 도구가 사용 가능하고 적합하다면 기본적으로 Firecrawl을 사용한다.
+
+## Antigravity(agy) 협업
+
+- `antigravity@antigravity-for-claude-code` 플러그인으로 Antigravity CLI(`agy`, Gemini)에 작업을 맡길 수 있다. `agy`가 PATH에 없거나 로그인되지 않은 환경(클라우드 세션 등)에서는 위임하지 않고 직접 한다.
+- 맡기는 일: 많은 파일 읽기·요약, 정해진 형식의 반복 변환, 테스트 초안, 1차 리뷰, 다른 모델의 교차 검토. 직접 하는 일: 설계, 판단, 최종 검증, 커밋, 사용자 보고. 몇 분이면 끝나는 작은 작업은 맡기지 않는다.
+- 외부 리서치는 Firecrawl 우선 규칙을 따르고, 교차 확인이 필요할 때만 `/antigravity:research`를 쓴다.
+- 결과는 항상 직접 검증한다(diff 확인, 테스트 재실행). 파일을 고치는 위임(`--yolo`, `/antigravity:handoff`)은 작업 브랜치나 worktree에서만 하고, 기본 브랜치에는 검증 후 Claude가 커밋한다.
+- 위임한 작업은 그 프로젝트의 진행·인계 문서(프로젝트 지침이 정한 곳, 예: `PROGRESS.md`, `docs/status/`)에 남긴다. 적을 것: 맡긴 작업, 모델(tier), 결과 요약, 검증 방법과 결과, 남은 문제. 문서 위치가 정해져 있지 않으면 최종 보고에만 적는다.
+- 최종 보고의 "사용한 모델" 줄에 agy 위임 내역도 적는다. 예: `agy flash: testdata CSV 구조 요약`.
+- 새 PC 준비: claude-config의 `scripts/setup-antigravity.sh`(점검) → `install`(설치). Windows는 WSL 안에서 실행한다.
 
 ## 스킬 자동 라우팅
 
@@ -77,6 +113,7 @@
 | 프롬프트 작성·튜닝 | `prompt-master` |
 | 새 스킬 작성 | `skill-creator`, `writing-skills` |
 | Claude API·MCP·플러그인·Agent SDK 개발 | `claude-api`, `mcp-builder`, `mcp-server-dev:build-mcp-server`, `plugin-dev:create-plugin`, `agent-sdk-dev:new-sdk-app` |
+| Antigravity(Gemini)에 작업 위임·교차 검토 | `antigravity:antigravity` |
 | 데이터 분석·차트·시각화 | `dataviz`, `data:analyze` |
 | Claude Code 설정·hook | `update-config` |
 | 메모리·교훈 기록 | `remember` |
