@@ -76,8 +76,11 @@ RULE_FILE_NAMES = {
 
 # Path components that mark rule/config trees (skills, commands, agents,
 # hooks, CI templates). A new .md below any of these is never flagged.
+# "_workspace" holds per-run scratch files written by the humanize-korean
+# plugin (cwd-relative _workspace/<run_id>/*.md); they are tool output, not
+# work-product documents, so they are not flagged either.
 EXEMPT_PARTS = {".claude", ".claude-plugin", "skills", "commands", "agents",
-                ".github", "node_modules", ".git"}
+                ".github", "node_modules", ".git", "_workspace"}
 
 
 def project_root(cwd: str) -> Path | None:

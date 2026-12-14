@@ -1,3 +1,4 @@
 knowledge-work-plugins anthropics/knowledge-work-plugins
 cognee topoteretes/cognee-integrations
 antigravity-for-claude-code yuting0624/antigravity-for-claude-code
+im-not-ai epoko77-ai/im-not-ai
