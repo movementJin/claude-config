@@ -91,6 +91,7 @@ skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를
   - 프로젝트 밖의 파일(scratchpad, `/tmp` 등)
   - `CLAUDE.md`·`SKILL.md`·`README.md`·`CHANGELOG.md` 같은 규칙 파일과 표준 문서
   - `skills/`·`commands/`·`agents/`·`.claude/`·`.github/` 아래 파일
+  - `_workspace/` 아래 파일(humanize-korean 플러그인이 실행할 때마다 남기는 중간 결과)
 - 편집을 되돌리지는 않습니다. 사용자가 직접 지정한 위치나 프로젝트 자체 문서라면 Claude가 그대로 둡니다.
 - 끄려면 환경변수 `CLAUDE_DOCS_GUARD=0`. 폴더 이름을 바꾸려면 `CLAUDE_AI_DOCS_DIR=이름`.
 

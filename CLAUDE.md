@@ -116,6 +116,7 @@
 | Claude API·MCP·플러그인·Agent SDK 개발 | `claude-api`, `mcp-builder`, `mcp-server-dev:build-mcp-server`, `plugin-dev:create-plugin`, `agent-sdk-dev:new-sdk-app` |
 | Antigravity(Gemini)에 작업 위임·교차 검토 | `antigravity:antigravity` |
 | 데이터 분석·차트·시각화 | `dataviz`, `data:analyze` |
+| 한국어 글 윤문·AI 티 제거 (영문 글은 `humanizer`) | `humanize-korean:humanize-korean` |
 | Claude Code 설정·hook | `update-config` |
 | 메모리·교훈 기록 | `remember` |
 

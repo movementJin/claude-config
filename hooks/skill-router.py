@@ -224,6 +224,16 @@ RULES: list[tuple[str, list[str], list[str]]] = [
         ["dataviz", "data:analyze"],
     ),
     (
+        # Korean prose polishing: strips "AI-written" tells (translationese,
+        # mechanical parallelism, bullet/emoji overuse) from Korean text. The
+        # English "humanizer" plugin (claude.ai sync only) is left out: the route
+        # checker cannot see claude.ai-synced skills.
+        "한국어 글 윤문·AI 티 제거",
+        [r"윤문", r"AI\s*티", r"번역\s*투", r"사람이\s*쓴", r"자연스럽게\s*(?:다듬|고쳐|바꿔)",
+         r"humani[sz]"],
+        ["humanize-korean:humanize-korean"],
+    ),
+    (
         "Claude Code 설정·hook",
         [r"\bhooks?\b", r"훅", r"settings\.json", r"권한\s*허용", r"permission"],
         ["update-config"],

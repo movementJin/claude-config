@@ -58,9 +58,13 @@ snowflake-cortex-code@claude-plugins-official
 slack@claude-plugins-official
 
 # Not installable from Claude Code: "parallel" (Parallel Web Systems) is a
-# claude.ai-only plugin with no public marketplace. The same holds for
-# "humanizer" (claude.ai plugin directory only); it reaches every machine
-# signed in to the account through claude.ai sync, not through this list.
+# claude.ai-only plugin with no public marketplace.
+# "humanizer" (English prose) currently reaches every machine through
+# claude.ai sync; it also has its own marketplace (blader/humanizer) if a
+# CLI-managed install is ever wanted.
+
+# Korean prose polishing ("Humanize KR", epoko77-ai/im-not-ai, MIT).
+humanize-korean@im-not-ai
 
 # --- Added automatically by ccsync from a device ---
 auth0@knowledge-work-plugins
