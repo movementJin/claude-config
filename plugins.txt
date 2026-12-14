@@ -66,3 +66,4 @@ slack@claude-plugins-official
 auth0@knowledge-work-plugins
 pixeltable@knowledge-work-plugins
 unity@knowledge-work-plugins
+math-olympiad@claude-plugins-official
