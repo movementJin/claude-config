@@ -14,6 +14,7 @@ personal Claude Code configuration:
     marketplaces.txt    "<name> <source>" list     -> `claude plugin marketplace add`
     plugins-removed.txt "plugin@marketplace" list  -> `claude plugin uninstall` everywhere
     permissions-deny.txt permission rules          -> merged into settings.json permissions.deny
+    mcp-denied.txt      MCP server names           -> merged into settings.json deniedMcpServers
 
 Sub-commands
 ------------
@@ -200,6 +201,15 @@ REMOVED_PLUGINS = REPO / "plugins-removed.txt"
 # are enforced by the harness itself, whatever the model decides. Set
 # CLAUDE_CONFIG_NO_DENY=1 to skip this step on a machine.
 PERMISSIONS_DENY = REPO / "permissions-deny.txt"
+
+# Repo file listing MCP server names (one per line, exactly as `claude mcp
+# list` prints them, e.g. "claude.ai Asana" or "plugin:data:hex") that install
+# merges into the deniedMcpServers list of TARGET/settings.json on every
+# machine, so connectors and plugin servers that are never signed in stay off
+# everywhere. Names are matched, never URLs: a URL entry would also block a
+# signed-in claude.ai connector that shares the same endpoint. Set
+# CLAUDE_CONFIG_NO_MCP_DENY=1 to skip this step on a machine.
+MCP_DENIED = REPO / "mcp-denied.txt"
 
 # Valid skill / plugin / marketplace identifiers (also blocks path tricks).
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -1060,6 +1070,44 @@ def install_permissions() -> None:
     log(f"deny rules added to {path}: {', '.join(missing)}")
 
 
+def install_mcp_denied() -> None:
+    """Merge the server names of mcp-denied.txt into deniedMcpServers.
+
+    Each name becomes a {"serverName": name} entry. Like install_permissions(),
+    this only adds: entries already in settings.json (hand-written ones, URL
+    or command entries, names an earlier repo version listed) are kept in
+    place, so removing a line from the repo file does NOT re-enable the server
+    on machines that already deny it; edit ~/.claude/settings.json there. The
+    file is rewritten only when a name is actually missing, and an unreadable
+    settings.json is left untouched.
+    """
+    if os.environ.get("CLAUDE_CONFIG_NO_MCP_DENY") == "1":
+        return
+    names = read_list(MCP_DENIED)
+    if not names:
+        return  # No repo file (older checkout) or an empty list: nothing to do.
+    path = TARGET / "settings.json"
+    data = read_json(path, None) if path.exists() else {}
+    if not isinstance(data, dict):
+        log("settings.json is not valid JSON; denied MCP servers not installed "
+            "(file left untouched)")
+        return
+    denied = data.get("deniedMcpServers")
+    if not isinstance(denied, list):
+        denied = []
+    # Names already denied by a serverName entry; other entry shapes (serverUrl,
+    # serverCommand) never count as covering a name.
+    present = {e.get("serverName") for e in denied if isinstance(e, dict)}
+    # dict.fromkeys drops duplicate lines of the repo file but keeps its order.
+    missing = [n for n in dict.fromkeys(names) if n not in present]
+    if not missing:
+        return
+    data["deniedMcpServers"] = denied + [{"serverName": n} for n in missing]
+    TARGET.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(path, data)
+    log(f"denied MCP servers added to {path}: {', '.join(missing)}")
+
+
 def do_install(no_plugins: bool, deadline: float) -> list[str]:
     """Repo -> machine. Returns user-facing messages worth showing."""
     messages = []
@@ -1138,6 +1186,7 @@ def do_install(no_plugins: bool, deadline: float) -> list[str]:
         messages.extend(install_plugins(deadline))
     install_hooks()
     install_permissions()
+    install_mcp_denied()
 
     state["skills"] = new_state
     state["claude_md"] = md_state

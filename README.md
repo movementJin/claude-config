@@ -13,6 +13,7 @@
 | `plugins.txt` | 설치할 플러그인 목록 (`이름@마켓플레이스`). 매 세션 컨텍스트를 줄이려고 꼭 쓰는 것만 둡니다 |
 | `plugins-removed.txt` | **모든 머신에서 제거**할 플러그인 목록. 설치 때 지우고, 남아 있어도 `plugins.txt`에 다시 올리지 않습니다 |
 | `permissions-deny.txt` | 모든 머신의 `~/.claude/settings.json` `permissions.deny`에 넣을 차단 규칙 (아래 참고) |
+| `mcp-denied.txt` | 모든 머신의 `~/.claude/settings.json` `deniedMcpServers`에 넣을 MCP 서버 이름 (아래 참고) |
 | `marketplaces.txt` | 공식이 아닌 마켓플레이스 목록 (`이름 출처`), 자동 관리 |
 | `ccsync.py` | 양방향 동기화 도구 (설치, 자동 push, 삭제) |
 | `hooks/skill-router.py` | 프롬프트 키워드로 추천 스킬을 알려 주는 UserPromptSubmit hook (아래 참고) |
@@ -109,6 +110,7 @@ skill-router hook은 하네스가 매 프롬프트마다 실행하므로, 예를
 - 빼낸 33개는 `plugins-removed.txt`에 있고, 각 머신은 다음 세션 시작 때 자동으로 제거합니다. 다시 쓰려면 그 줄을 `plugins.txt`로 옮기세요.
 - claude.ai 계정의 플러그인 메뉴에서 켠 것(`@synced`로 보이는 것)은 CLI로 지워지지 않습니다. claude.ai 플러그인 설정에서 꺼야 합니다.
 - `permissions-deny.txt`의 규칙(`.env` 읽기, `rm -rf`, `git push --force`)은 모델 판단과 상관없이 Claude Code가 막습니다. 규칙은 추가만 하므로, 줄을 지워도 이미 들어간 머신에서는 풀리지 않습니다. 끄려면 `CLAUDE_CONFIG_NO_DENY=1`.
+- `mcp-denied.txt`의 MCP 서버(지금은 로그인하지 않은 claude.ai 커넥터와 플러그인 서버)는 설치할 때 `deniedMcpServers`에 `{"serverName": "이름"}`으로 들어가 꺼집니다. 이름은 `claude mcp list`에 나오는 그대로 쓰고, URL로는 막지 않습니다(같은 URL을 쓰는 로그인된 커넥터까지 꺼지기 때문). 같은 서비스가 여러 플러그인에 있으면 플러그인마다 한 줄씩 넣어야 합니다. 추가만 하므로 줄을 지워도 이미 들어간 머신에서는 풀리지 않습니다. 끄려면 `CLAUDE_CONFIG_NO_MCP_DENY=1`.
 
 ### 안전장치
 - **자동으로 삭제하지 않습니다.** 로컬에서 스킬 폴더를 지워도 저장소에는 남고, 다음 세션에 다시 설치됩니다.

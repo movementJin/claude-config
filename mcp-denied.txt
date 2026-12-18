@@ -1,0 +1,66 @@
+# mcp-denied.txt - MCP servers kept off on every machine
+#
+# One server name per line, exactly as `claude mcp list` prints it.
+# `ccsync.py install` merges each name into the deniedMcpServers list of
+# ~/.claude/settings.json as {"serverName": "<name>"} (only adds; removing a
+# line here does not re-enable the server on machines that already deny it).
+# Names only, never URLs: a URL entry would also block a signed-in claude.ai
+# connector that shares the endpoint (Notion, Figma, Slack, Amplitude).
+# Opt out on one machine with CLAUDE_CONFIG_NO_MCP_DENY=1.
+#
+# Current policy: servers that are not signed in. Keep Firecrawl (in use).
+
+# claude.ai connectors that are not signed in
+claude.ai Asana
+claude.ai Atlassian
+claude.ai Box
+claude.ai Canva
+claude.ai ChEMBL
+claude.ai Clinical Trials
+claude.ai HubSpot
+claude.ai Intercom
+claude.ai Linear
+claude.ai PubMed
+claude.ai Vercel
+claude.ai bioRxiv
+claude.ai github
+claude.ai monday.com
+
+# Plugin MCP servers that are not signed in (one entry per plugin copy:
+# blocking one copy only lets the next plugin's copy of the same service show)
+plugin:data:amplitude
+plugin:data:amplitude-eu
+plugin:data:atlassian
+plugin:data:bigquery
+plugin:data:hex
+plugin:design:asana
+plugin:design:atlassian
+plugin:design:figma
+plugin:design:intercom
+plugin:design:linear
+plugin:design:notion
+plugin:design:slack
+plugin:engineering:asana
+plugin:engineering:atlassian
+plugin:engineering:datadog
+plugin:engineering:github
+plugin:engineering:linear
+plugin:engineering:notion
+plugin:engineering:pagerduty
+plugin:engineering:slack
+plugin:product-management:amplitude
+plugin:product-management:amplitude-eu
+plugin:product-management:asana
+plugin:product-management:atlassian
+plugin:product-management:clickup
+plugin:product-management:figma
+plugin:product-management:fireflies
+plugin:product-management:intercom
+plugin:product-management:linear
+plugin:product-management:monday
+plugin:product-management:notion
+plugin:product-management:pendo
+plugin:product-management:similarweb
+plugin:product-management:slack
+plugin:slack:slack
+plugin:vercel:vercel
