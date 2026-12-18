@@ -138,6 +138,22 @@ ledger.
 
 ## Model Selection
 
+**Model mapping for this setup — overrides the tier guidance below.** Pass
+one of these as the dispatch `model`, never leave it out:
+- Implementers, task reviews, re-reviews, fix rounds → `opus`.
+- Important reviews → `fable`: the final whole-branch review before merging
+  to the default branch, security-sensitive changes (network, auth,
+  personal data), data-structure changes spanning several modules, and any
+  task stuck twice on the same problem.
+- Simple work → `sonnet`: finding files or code, plain lookups and searches,
+  summarizing logs or output, and repository chores such as committing,
+  pushing and ledger updates.
+- Never dispatch `haiku`.
+
+The tier guidance below still decides which of these buckets a role falls
+into; where it says "cheap" or "cheapest", read `sonnet` only for the simple
+work listed above, and `opus` for any implementation or review.
+
 Use the least powerful model that can handle each role to conserve cost and increase speed.
 
 **Mechanical implementation tasks** (isolated functions, clear specs, 1-2 files): use a fast, cheap model. Most implementation tasks are mechanical when the plan is well-specified.

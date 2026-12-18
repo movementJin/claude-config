@@ -76,6 +76,12 @@ Subagent (general-purpose): "Fix tool-approval-race-conditions.test.ts failures"
 
 Multiple dispatch calls in one response = parallel execution. One per response = sequential.
 
+**Model per dispatch** (always pass `model`; an omitted one inherits the
+session's model): fixing, implementing, investigating or reviewing → `opus`;
+important reviews (final pre-merge, security-sensitive) → `fable`; simple
+work such as finding files, plain searches, summarizing output, or
+committing and pushing → `sonnet`. Never `haiku`.
+
 ### 4. Review and Integrate
 
 When agents return:
